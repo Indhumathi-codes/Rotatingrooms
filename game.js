@@ -27,7 +27,7 @@
   }
 
   function animateRoomRotation(index) {
-    const startRotation = renderRotations.get(index) || puzzle.rooms[index].rotation;
+    const startRotation = renderRotations.get(index) || 0;
     const targetRotation = startRotation + 1;
     const startedAt = performance.now();
 
@@ -37,7 +37,11 @@
       renderRotations.set(index, startRotation + eased);
       draw();
       if (progress < 1) requestAnimationFrame(update);
-      else renderRotations.set(index, targetRotation);
+      else {
+        renderRotations.set(index, targetRotation);
+        puzzle.rooms[index].rotation = ((puzzle.rooms[index].rotation % 4) + 4) % 4;
+        draw();
+      }
     }
 
     requestAnimationFrame(update);
