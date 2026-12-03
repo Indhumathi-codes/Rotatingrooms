@@ -17,7 +17,69 @@
         <span class="top-tag"><span class="live-dot"></span> PUZZLE SERIES <b>0016</b></span>
       </header>
 
-      <section class="game-card" aria-label="Rotating Rooms puzzle game">
+      <section class="menu-screen screen-card" id="mainMenu" aria-labelledby="menuTitle">
+        <div class="menu-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> A SPATIAL REASONING PUZZLE</div>
+          <h1 id="menuTitle">ROTATING<br><span>ROOMS</span></h1>
+          <p class="menu-description">Turn the rooms. Find the route. Guide your player from entrance to exit.</p>
+          <div class="menu-actions">
+            <button class="menu-action primary-action" id="playGameButton">PLAY GAME <span aria-hidden="true">→</span></button>
+            <button class="menu-action secondary-action" id="instructionsButton">HOW TO PLAY</button>
+          </div>
+          <p class="menu-note"><span class="live-dot"></span> TWO LEVELS · NO RUSH IN TRAINING</p>
+        </div>
+        <div class="menu-art" aria-hidden="true">
+          <div class="menu-art-label">FIND THE CONNECTION</div>
+          <div class="menu-art-board">
+            <span class="menu-room horizontal"></span>
+            <span class="menu-room turn"></span>
+            <span class="menu-room vertical"></span>
+            <span class="menu-room vertical"></span>
+            <span class="menu-room horizontal lit"></span>
+            <span class="menu-room turn"></span>
+            <span class="menu-room turn"></span>
+            <span class="menu-room vertical"></span>
+            <span class="menu-room horizontal"></span>
+          </div>
+          <div class="menu-art-ports"><span>IN</span><i></i><i></i><i></i><span>OUT</span></div>
+        </div>
+      </section>
+
+      <section class="instructions-screen screen-card" id="instructionsScreen" aria-labelledby="instructionsTitle" hidden>
+        <div class="instructions-heading">
+          <div class="eyebrow"><span class="eyebrow-line"></span> THE FIELD GUIDE</div>
+          <h1 id="instructionsTitle">HOW TO <span>PLAY</span></h1>
+          <p class="menu-description">Create a continuous route, then guide your player safely to the exit.</p>
+        </div>
+        <div class="instructions-grid">
+          <article class="instruction-card">
+            <span class="instruction-number">01 / OBJECTIVE</span>
+            <h2>Connect the rooms</h2>
+            <p>Start at the mint entrance. Rotate rooms until neighbouring doors face each other and form an unbroken path to the orange exit.</p>
+          </article>
+          <article class="instruction-card">
+            <span class="instruction-number">02 / ROTATE</span>
+            <h2>Click to turn</h2>
+            <p>Click any room to rotate it 90° clockwise. Keep turning rooms until their open connections line up.</p>
+          </article>
+          <article class="instruction-card">
+            <span class="instruction-number">03 / MOVE</span>
+            <h2>Guide your player</h2>
+            <p>Use the <b>Arrow Keys</b> or <b>W A S D</b> to move one room at a time. Closed or mismatched doors block movement.</p>
+          </article>
+          <article class="instruction-card">
+            <span class="instruction-number">04 / LEVELS</span>
+            <h2>Train, then take on the Gauntlet</h2>
+            <p><b>Level 1 — Training:</b> a simple route with no timer. <b>Level 2 — Gauntlet:</b> a larger puzzle with moving blockers and a 75-second countdown. Avoid blockers and reach the exit before time runs out.</p>
+          </article>
+        </div>
+        <div class="instructions-actions">
+          <button class="restart-button back-menu-button" id="instructionsBackButton">← BACK TO MENU</button>
+          <button class="menu-action primary-action compact-action" id="instructionsPlayButton">PLAY GAME <span aria-hidden="true">→</span></button>
+        </div>
+      </section>
+
+      <section class="game-card" id="gameScreen" aria-label="Rotating Rooms puzzle game" hidden>
         <div class="game-head">
           <div>
             <div class="eyebrow"><span class="eyebrow-line"></span> LEVEL 1 / TRAINING</div>
@@ -31,6 +93,7 @@
             </div>
             <button class="restart-button" id="restartButton" aria-label="Restart puzzle"><span aria-hidden="true">↻</span> RESTART</button>
             <button class="next-level-button" id="nextLevelButton" hidden>PLAY LEVEL 2 <span aria-hidden="true">→</span></button>
+            <button class="restart-button back-menu-button" id="gameBackButton">MENU</button>
           </div>
         </div>
 

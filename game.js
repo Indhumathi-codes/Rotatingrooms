@@ -8,13 +8,22 @@
   const boardHint = document.getElementById("boardHint");
   const restartButton = document.getElementById("restartButton");
   const nextLevelButton = document.getElementById("nextLevelButton");
+  const mainMenu = document.getElementById("mainMenu");
+  const instructionsScreen = document.getElementById("instructionsScreen");
+  const gameScreen = document.getElementById("gameScreen");
+  const playGameButton = document.getElementById("playGameButton");
+  const instructionsButton = document.getElementById("instructionsButton");
+  const instructionsBackButton = document.getElementById("instructionsBackButton");
+  const instructionsPlayButton = document.getElementById("instructionsPlayButton");
+  const gameBackButton = document.getElementById("gameBackButton");
+  const brand = document.querySelector(".brand");
   const timerText = document.getElementById("timerText");
   const timerStat = document.getElementById("timerStat");
   const hudLevel = document.getElementById("hudLevel");
   const scoreText = document.getElementById("scoreText");
   const rotationsText = document.getElementById("rotationsText");
   const levelButtons = [...document.querySelectorAll(".level-button")];
-  const eyebrow = document.querySelector(".eyebrow");
+  const eyebrow = gameScreen.querySelector(".eyebrow");
   const subtitle = document.querySelector(".subtitle");
   const TAU = Math.PI * 2;
   const GAME_STATE = Object.freeze({
@@ -30,6 +39,7 @@
   let completionBonusAwarded = false;
   let boardGeometry = null;
   let state = GAME_STATE.PLAYING;
+  let screenMode = "menu";
   let renderRotations = new Map();
   let rotationTargets = new Map();
   let player = null;
@@ -92,6 +102,21 @@
     updateHud();
     draw();
     scheduleTick();
+  }
+
+  function showScreen(screen) {
+    screenMode = screen;
+    mainMenu.hidden = screen !== "menu";
+    instructionsScreen.hidden = screen !== "instructions";
+    gameScreen.hidden = screen !== "game";
+
+    if (screen === "game") {
+      lastFrameTime = performance.now();
+      draw();
+      scheduleTick();
+    } else {
+      cancelRoomAnimations();
+    }
   }
 
   function updateHud() {
@@ -301,7 +326,7 @@
 
   function tick(now) {
     animationFrameId = null;
-    if (state !== GAME_STATE.PLAYING) return;
+    if (screenMode !== "game" || state !== GAME_STATE.PLAYING) return;
     const delta = Math.min((now - lastFrameTime) / 1000, 0.1);
     lastFrameTime = now;
     elapsed += delta;
@@ -333,7 +358,7 @@
   }
 
   function scheduleTick() {
-    if (state === GAME_STATE.PLAYING && animationFrameId === null) {
+    if (screenMode === "game" && state === GAME_STATE.PLAYING && animationFrameId === null) {
       animationFrameId = requestAnimationFrame(tick);
     }
   }
@@ -425,6 +450,7 @@
     if (event.key.toLowerCase() === "r") resetPuzzle();
   });
   window.addEventListener("keydown", event => {
+    if (screenMode !== "game") return;
     if (event.key.toLowerCase() === "r") {
       resetPuzzle();
       return;
@@ -477,6 +503,15 @@
   });
   restartButton.addEventListener("click", resetPuzzle);
   nextLevelButton.addEventListener("click", () => loadLevel(2));
+  playGameButton.addEventListener("click", () => showScreen("game"));
+  instructionsButton.addEventListener("click", () => showScreen("instructions"));
+  instructionsBackButton.addEventListener("click", () => showScreen("menu"));
+  instructionsPlayButton.addEventListener("click", () => showScreen("game"));
+  gameBackButton.addEventListener("click", () => showScreen("menu"));
+  brand.addEventListener("click", event => {
+    event.preventDefault();
+    showScreen("menu");
+  });
   levelButtons.forEach(button => {
     button.addEventListener("click", () => loadLevel(Number(button.dataset.level)));
   });
