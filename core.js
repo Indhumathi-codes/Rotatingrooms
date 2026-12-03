@@ -198,10 +198,49 @@
       findConnectedPath(puzzle) !== null;
   }
 
+  class Player {
+    constructor(x, y) {
+      this.x = x;
+      this.y = y;
+    }
+
+    tryMove(direction, puzzle) {
+      const delta = DIRECTION_DELTAS[direction];
+      if (!delta) return false;
+
+      const roomIndex = this.y * puzzle.columns + this.x;
+      const room = puzzle.rooms[roomIndex];
+      if (!room.getConnections()[direction]) return false;
+
+      const nextX = this.x + delta.x;
+      const nextY = this.y + delta.y;
+      if (nextX < 0 || nextX >= puzzle.columns || nextY < 0 || nextY >= puzzle.rows) {
+        return false;
+      }
+
+      const nextRoomIndex = nextY * puzzle.columns + nextX;
+      const nextRoom = puzzle.rooms[nextRoomIndex];
+      if (!nextRoom.getConnections()[delta.opposite]) return false;
+
+      if (puzzle.obstacles && puzzle.obstacles.some(obstacle =>
+        obstacle.x === nextX && obstacle.y === nextY
+      )) return false;
+
+      this.x = nextX;
+      this.y = nextY;
+      return true;
+    }
+
+    getPosition() {
+      return { x: this.x, y: this.y };
+    }
+  }
+
   return {
     DIRECTIONS,
     DIRECTION_ORDER,
     Room,
+    Player,
     createPuzzle,
     rotateConnectionsClockwise,
     findConnectedPath,

@@ -14,13 +14,16 @@
   let boardGeometry = null;
   let state = "playing";
   let renderRotations = new Map();
+  let player = null;
   let dpr = 1;
 
   function resetPuzzle() {
     puzzle = core.createPuzzle();
+    puzzle.obstacles = [];
     moves = 0;
     state = "playing";
     renderRotations = new Map(puzzle.rooms.map((room, index) => [index, room.rotation]));
+    player = new core.Player(puzzle.entrance.x, puzzle.entrance.y);
     statusText.textContent = "No rush. Find the route.";
     boardHint.innerHTML = '<span class="hint-key">↻</span> CLICK A ROOM TO ROTATE';
     draw();
@@ -137,6 +140,30 @@
     ctx.fillText(label, side === "left" ? left + 7 : left + geometry.size - 7, top + 13);
   }
 
+  function drawPlayer(geometry) {
+    if (!player) return;
+    const left = geometry.pad + player.x * (geometry.size + geometry.gap);
+    const top = geometry.padY + player.y * (geometry.size + geometry.gap);
+    const cx = left + geometry.size / 2;
+    const cy = top + geometry.size / 2;
+    const radius = Math.max(5, geometry.size * 0.13);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(120, 240, 193, .55)";
+    ctx.shadowBlur = radius;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, TAU);
+    ctx.fillStyle = "#eff4f5";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(cx - radius * 0.25, cy - radius * 0.15, radius * 0.13, 0, TAU);
+    ctx.arc(cx + radius * 0.25, cy - radius * 0.15, radius * 0.13, 0, TAU);
+    ctx.fillStyle = "#101923";
+    ctx.fill();
+    ctx.restore();
+  }
+
   function draw() {
     const { width, height } = getCanvasSize();
     if (!width || !height) return;
@@ -164,6 +191,7 @@
     const exitIndex = puzzle.exit.y * puzzle.columns + puzzle.exit.x;
     drawPort(puzzle.rooms[entranceIndex], "IN", "left", "#78f0c1", geometry);
     drawPort(puzzle.rooms[exitIndex], "OUT", "right", "#ffb56b", geometry);
+    drawPlayer(geometry);
 
     if (state === "won") {
       ctx.fillStyle = "rgba(8, 13, 19, .74)";
@@ -195,7 +223,6 @@
     moves++;
 
     if (core.isPuzzleSolved(puzzle)) {
-      state = "won";
       statusText.textContent = "A clear route. Nicely done.";
       boardHint.innerHTML = '<span class="hint-key">✓</span> ROUTE COMPLETE';
     } else {
@@ -210,6 +237,41 @@
   });
   canvas.addEventListener("keydown", event => {
     if (event.key.toLowerCase() === "r") resetPuzzle();
+  });
+  window.addEventListener("keydown", event => {
+    if (event.key.toLowerCase() === "r") {
+      resetPuzzle();
+      return;
+    }
+
+    const key = event.key.toLowerCase();
+    const directions = {
+      arrowup: "north",
+      w: "north",
+      arrowright: "east",
+      d: "east",
+      arrowdown: "south",
+      s: "south",
+      arrowleft: "west",
+      a: "west"
+    };
+    const direction = directions[key];
+    if (!direction) return;
+
+    event.preventDefault();
+    if (state !== "playing" || !player) return;
+
+    if (player.tryMove(direction, puzzle)) {
+      statusText.textContent = "Player moved.";
+      if (player.x === puzzle.exit.x && player.y === puzzle.exit.y) {
+        state = "won";
+        statusText.textContent = "You reached the exit.";
+        boardHint.innerHTML = '<span class="hint-key">✓</span> EXIT REACHED';
+      }
+      draw();
+    } else {
+      statusText.textContent = "Blocked by a wall or disconnected room.";
+    }
   });
   restartButton.addEventListener("click", resetPuzzle);
   window.addEventListener("resize", draw);

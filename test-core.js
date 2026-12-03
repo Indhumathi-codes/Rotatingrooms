@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const core = require("./core.js");
 
-const { Room, createPuzzle, isPuzzleSolved, findConnectedPath } = core;
+const { Room, Player, createPuzzle, isPuzzleSolved, findConnectedPath } = core;
 
 // One clockwise turn moves every named connection one position clockwise.
 const room = new Room(0, 0, { north: true, east: false, south: false, west: false });
@@ -53,6 +53,48 @@ assert.ok(findConnectedPath(mutualPuzzle));
 
 mutualPuzzle.rooms[1].baseConnections = { north: false, east: true, south: false, west: false };
 assert.equal(findConnectedPath(mutualPuzzle), null);
+
+// A player can cross mutual, open neighbouring connections.
+const movementPuzzle = {
+  columns: 2,
+  rows: 1,
+  rooms: [
+    new Room(0, 0, { east: true }),
+    new Room(1, 0, { west: true })
+  ],
+  obstacles: []
+};
+const player = new Player(0, 0);
+assert.equal(player.tryMove("east", movementPuzzle), true);
+assert.deepEqual(player.getPosition(), { x: 1, y: 0 });
+
+// Closed or mismatched connections stop movement.
+const blockedPuzzle = {
+  columns: 2,
+  rows: 1,
+  rooms: [
+    new Room(0, 0, { east: true }),
+    new Room(1, 0, { west: false })
+  ],
+  obstacles: []
+};
+const blockedPlayer = new Player(0, 0);
+assert.equal(blockedPlayer.tryMove("east", blockedPuzzle), false);
+assert.deepEqual(blockedPlayer.getPosition(), { x: 0, y: 0 });
+
+// Board edges and obstacles also block movement.
+const obstaclePuzzle = {
+  columns: 2,
+  rows: 1,
+  rooms: [
+    new Room(0, 0, { east: true }),
+    new Room(1, 0, { west: true })
+  ],
+  obstacles: [{ x: 1, y: 0 }]
+};
+const obstaclePlayer = new Player(0, 0);
+assert.equal(obstaclePlayer.tryMove("east", obstaclePuzzle), false);
+assert.equal(obstaclePlayer.tryMove("west", obstaclePuzzle), false);
 
 const puzzle = createPuzzle();
 
