@@ -143,6 +143,18 @@ h1 span { color: var(--mint); }
 }
 .restart-button span { margin-right: 5px; font-size: 14px; vertical-align: -1px; }
 .restart-button:hover { border-color: var(--mint); color: var(--mint); }
+.next-level-button {
+  padding: 8px 11px;
+  border: 1px solid rgba(120, 240, 193, .55);
+  border-radius: 4px;
+  background: rgba(120, 240, 193, .08);
+  color: var(--mint);
+  cursor: pointer;
+  font: 500 9px "DM Mono", monospace;
+  letter-spacing: .4px;
+}
+.next-level-button:hover { border-color: var(--mint); background: rgba(120, 240, 193, .15); }
+.next-level-button[hidden] { display: none; }
 
 .board-wrap { position: relative; padding: 19px 0 10px; }
 #gameCanvas { display: block; width: 100%; aspect-ratio: 2 / 1; outline: none; cursor: pointer; }

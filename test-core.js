@@ -36,7 +36,7 @@ assert.equal(level2.rows, 4);
 assert.equal(level2.timeLimit, 75);
 assert.equal(isPuzzleSolved(level2), false);
 
-let level2SolutionFound = false;
+let level2SolvedConfiguration = null;
 for (let mask = 0; mask < 16384; mask++) {
   const candidate = createLevel2Puzzle();
   let value = mask;
@@ -47,11 +47,13 @@ for (let mask = 0; mask < 16384; mask++) {
     value = Math.floor(value / 4);
   });
   if (isPuzzleSolved(candidate)) {
-    level2SolutionFound = true;
+    level2SolvedConfiguration = candidate;
     break;
   }
 }
-assert.equal(level2SolutionFound, true);
+assert.ok(level2SolvedConfiguration);
+const level2Player = new Player(level2.exit.x, level2.exit.y);
+assert.equal(isLevelComplete(level2SolvedConfiguration, level2Player), true);
 
 const blocker = new MovingBlocker([{ x: 1, y: 1 }, { x: 3, y: 1 }], 2);
 assert.deepEqual(blocker.getOccupiedCell(0), { x: 1, y: 1 });

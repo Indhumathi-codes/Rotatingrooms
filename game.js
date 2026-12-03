@@ -7,6 +7,7 @@
   const statusText = document.getElementById("statusText");
   const boardHint = document.getElementById("boardHint");
   const restartButton = document.getElementById("restartButton");
+  const nextLevelButton = document.getElementById("nextLevelButton");
   const timerText = document.getElementById("timerText");
   const timerStat = document.getElementById("timerStat");
   const hudLevel = document.getElementById("hudLevel");
@@ -16,6 +17,11 @@
   const eyebrow = document.querySelector(".eyebrow");
   const subtitle = document.querySelector(".subtitle");
   const TAU = Math.PI * 2;
+  const GAME_STATE = Object.freeze({
+    PLAYING: "playing",
+    WON: "won",
+    LOST: "lost"
+  });
 
   let puzzle = core.createLevel1Puzzle();
   let moves = 0;
@@ -23,17 +29,39 @@
   let visitedRooms = new Set();
   let completionBonusAwarded = false;
   let boardGeometry = null;
-  let state = "playing";
+  let state = GAME_STATE.PLAYING;
   let renderRotations = new Map();
+  let rotationTargets = new Map();
   let player = null;
   let elapsed = 0;
   let secondsLeft = 0;
   let levelIndex = 1;
   let blockers = [];
   let lastFrameTime = performance.now();
+  let animationFrameId = null;
+  const rotationAnimationFrames = new Map();
   let dpr = 1;
 
+  function cancelRoomAnimations() {
+    rotationAnimationFrames.forEach(frameId => cancelAnimationFrame(frameId));
+    rotationAnimationFrames.clear();
+    renderRotations = new Map(puzzle.rooms.map((room, index) => [index, room.rotation]));
+    rotationTargets = new Map(renderRotations);
+  }
+
+  function finishLevel(nextState, status, hint) {
+    if (state !== GAME_STATE.PLAYING) return;
+    cancelRoomAnimations();
+    state = nextState;
+    statusText.textContent = status;
+    boardHint.innerHTML = hint;
+    nextLevelButton.hidden = !(nextState === GAME_STATE.WON && levelIndex === 1);
+    updateHud();
+    draw();
+  }
+
   function loadLevel(index) {
+    cancelRoomAnimations();
     levelIndex = index;
     puzzle = index === 1 ? core.createLevel1Puzzle() : core.createLevel2Puzzle();
     moves = 0;
@@ -41,8 +69,9 @@
     completionBonusAwarded = false;
     elapsed = 0;
     secondsLeft = puzzle.timeLimit || 0;
-    state = "playing";
+    state = GAME_STATE.PLAYING;
     renderRotations = new Map(puzzle.rooms.map((room, index) => [index, room.rotation]));
+    rotationTargets = new Map(renderRotations);
     player = new core.Player(puzzle.entrance.x, puzzle.entrance.y);
     visitedRooms = new Set([puzzle.entrance.y * puzzle.columns + puzzle.entrance.x]);
     blockers = index === 2 ? [
@@ -56,11 +85,13 @@
     subtitle.textContent = puzzle.instructions;
     statusText.textContent = index === 1 ? "Training level — no timer." : "Avoid blockers and reach the exit.";
     timerStat.hidden = index !== 2;
+    nextLevelButton.hidden = true;
     timerText.textContent = index === 2 ? `${Math.ceil(secondsLeft)}s` : "";
     lastFrameTime = performance.now();
     boardHint.innerHTML = '<span class="hint-key">↻</span> CLICK A ROOM TO ROTATE';
     updateHud();
     draw();
+    scheduleTick();
   }
 
   function updateHud() {
@@ -81,12 +112,13 @@
     const efficiencyBonus = Math.max(0, 500 - moves * 25);
     const timeBonus = levelIndex === 2 ? Math.floor(secondsLeft) * 10 : 0;
     score += efficiencyBonus + timeBonus;
-    state = "won";
-    statusText.textContent = levelIndex === 1
-      ? "Level 1 complete — Level 2 unlocked."
-      : "Level 2 complete — the gauntlet is cleared.";
-    boardHint.innerHTML = '<span class="hint-key">✓</span> LEVEL COMPLETE';
-    updateHud();
+    finishLevel(
+      GAME_STATE.WON,
+      levelIndex === 1
+        ? "Level 1 complete — Level 2 unlocked."
+        : "Final victory — you cleared the gauntlet!",
+      '<span class="hint-key">✓</span> LEVEL COMPLETE'
+    );
   }
 
   function resetPuzzle() {
@@ -94,24 +126,31 @@
   }
 
   function animateRoomRotation(index) {
+    const activeFrame = rotationAnimationFrames.get(index);
+    if (activeFrame !== undefined) cancelAnimationFrame(activeFrame);
     const startRotation = renderRotations.get(index) || 0;
-    const targetRotation = startRotation + 1;
+    const targetRotation = (rotationTargets.get(index) ?? startRotation) + 1;
+    rotationTargets.set(index, targetRotation);
     const startedAt = performance.now();
 
     function update(now) {
+      if (state !== GAME_STATE.PLAYING) {
+        rotationAnimationFrames.delete(index);
+        return;
+      }
       const progress = Math.min((now - startedAt) / 140, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      renderRotations.set(index, startRotation + eased);
+      renderRotations.set(index, startRotation + (targetRotation - startRotation) * eased);
       draw();
-      if (progress < 1) requestAnimationFrame(update);
+      if (progress < 1) rotationAnimationFrames.set(index, requestAnimationFrame(update));
       else {
         renderRotations.set(index, targetRotation);
-        puzzle.rooms[index].rotation = ((puzzle.rooms[index].rotation % 4) + 4) % 4;
+        rotationAnimationFrames.delete(index);
         draw();
       }
     }
 
-    requestAnimationFrame(update);
+    rotationAnimationFrames.set(index, requestAnimationFrame(update));
   }
 
   function getCanvasSize() {
@@ -138,7 +177,7 @@
     const top = padY + room.y * (size + gap);
     const cx = left + size / 2;
     const cy = top + size / 2;
-    const route = state === "won"
+    const route = state === GAME_STATE.WON
       ? new Set(core.findConnectedPath(puzzle) || [])
       : new Set();
     const isLit = route.has(index);
@@ -261,26 +300,32 @@
   }
 
   function tick(now) {
-    if (state !== "playing") {
-      draw();
-      requestAnimationFrame(tick);
-      return;
-    }
+    animationFrameId = null;
+    if (state !== GAME_STATE.PLAYING) return;
     const delta = Math.min((now - lastFrameTime) / 1000, 0.1);
     lastFrameTime = now;
     elapsed += delta;
     if (levelIndex === 2) {
       secondsLeft = Math.max(0, secondsLeft - delta);
       if (secondsLeft <= 0) {
-        state = "lost";
-        statusText.textContent = "Time ran out — restart Level 2.";
-        boardHint.innerHTML = '<span class="hint-key">↻</span> RESTART TO TRY AGAIN';
+        finishLevel(
+          GAME_STATE.LOST,
+          "Game over — time ran out. Restart Level 2 to try again.",
+          '<span class="hint-key">↻</span> RESTART TO TRY AGAIN'
+        );
       }
     }
+    if (state !== GAME_STATE.PLAYING) return;
     updateBlockerPositions();
     updateHud();
     draw();
-    requestAnimationFrame(tick);
+    scheduleTick();
+  }
+
+  function scheduleTick() {
+    if (state === GAME_STATE.PLAYING && animationFrameId === null) {
+      animationFrameId = requestAnimationFrame(tick);
+    }
   }
 
   function draw() {
@@ -313,23 +358,23 @@
     drawPlayer(geometry);
     drawBlockers(geometry);
 
-    if (state === "won") {
+    if (state === GAME_STATE.WON) {
       ctx.fillStyle = "rgba(8, 13, 19, .74)";
       ctx.fillRect(0, 0, width, height);
       ctx.textAlign = "center";
       ctx.fillStyle = "#78f0c1";
       ctx.font = '600 23px "Space Grotesk", sans-serif';
-      ctx.fillText(`LEVEL ${levelIndex} COMPLETE`, width / 2, height / 2 - 7);
+      ctx.fillText(levelIndex === 1 ? "LEVEL 1 COMPLETE" : "FINAL VICTORY!", width / 2, height / 2 - 7);
       ctx.fillStyle = "#c0cbcf";
       ctx.font = '11px "DM Sans", sans-serif';
       ctx.fillText(`Score ${score.toLocaleString()} · ${moves} rotations`, width / 2, height / 2 + 17);
-    } else if (state === "lost") {
+    } else if (state === GAME_STATE.LOST) {
       ctx.fillStyle = "rgba(8, 13, 19, .74)";
       ctx.fillRect(0, 0, width, height);
       ctx.textAlign = "center";
       ctx.fillStyle = "#ff8c79";
       ctx.font = '600 23px "Space Grotesk", sans-serif';
-      ctx.fillText("TRY AGAIN", width / 2, height / 2 - 7);
+      ctx.fillText("GAME OVER", width / 2, height / 2 - 7);
       ctx.fillStyle = "#c0cbcf";
       ctx.font = '11px "DM Sans", sans-serif';
       ctx.fillText("Press restart to retry this level", width / 2, height / 2 + 17);
@@ -337,7 +382,7 @@
   }
 
   function rotateRoomAt(x, y) {
-    if (state !== "playing" || !boardGeometry) return;
+    if (state !== GAME_STATE.PLAYING || !boardGeometry) return;
     const { size, gap, pad, padY } = boardGeometry;
     const col = Math.floor((x - pad) / (size + gap));
     const row = Math.floor((y - padY) / (size + gap));
@@ -390,16 +435,16 @@
     if (!direction) return;
 
     event.preventDefault();
-    if (state !== "playing" || !player) return;
+    if (state !== GAME_STATE.PLAYING || !player) return;
     updateBlockerPositions();
     if (puzzle.obstacles.some(obstacle =>
       obstacle.x === player.x && obstacle.y === player.y
     )) {
-      statusText.textContent = "The blocker caught you.";
-      state = "lost";
-      boardHint.innerHTML = '<span class="hint-key">×</span> BLOCKER HIT';
-      updateHud();
-      draw();
+      finishLevel(
+        GAME_STATE.LOST,
+        "Game over — a moving blocker caught you. Restart Level 2 to try again.",
+        '<span class="hint-key">×</span> BLOCKER HIT'
+      );
       return;
     }
 
@@ -421,11 +466,11 @@
     }
   });
   restartButton.addEventListener("click", resetPuzzle);
+  nextLevelButton.addEventListener("click", () => loadLevel(2));
   levelButtons.forEach(button => {
     button.addEventListener("click", () => loadLevel(Number(button.dataset.level)));
   });
   window.addEventListener("resize", draw);
 
   loadLevel(1);
-  requestAnimationFrame(tick);
 })();
