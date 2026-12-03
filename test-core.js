@@ -1,7 +1,16 @@
 const assert = require("node:assert/strict");
 const core = require("./core.js");
 
-const { Room, Player, createPuzzle, isPuzzleSolved, findConnectedPath } = core;
+const {
+  Room,
+  Player,
+  createPuzzle,
+  areRoomsConnected,
+  isPlayerAtExit,
+  isLevelComplete,
+  isPuzzleSolved,
+  findConnectedPath
+} = core;
 
 // One clockwise turn moves every named connection one position clockwise.
 const room = new Room(0, 0, { north: true, east: false, south: false, west: false });
@@ -96,6 +105,50 @@ const obstaclePlayer = new Player(0, 0);
 assert.equal(obstaclePlayer.tryMove("east", obstaclePuzzle), false);
 assert.equal(obstaclePlayer.tryMove("west", obstaclePuzzle), false);
 
+// Neighbour checks require both rooms to expose the matching side.
+assert.equal(areRoomsConnected(
+  new Room(0, 0, { east: true }),
+  new Room(1, 0, { west: true })
+), true);
+assert.equal(areRoomsConnected(
+  new Room(0, 0, { east: true }),
+  new Room(1, 0, { west: false })
+), false);
+
+// Multiple route branches can all reach the exit.
+const multiplePathPuzzle = {
+  columns: 3,
+  rows: 2,
+  rooms: [
+    new Room(0, 0, { east: true, south: true }),
+    new Room(1, 0, { east: true, west: true, south: true }),
+    new Room(2, 0, { west: true, south: true }),
+    new Room(0, 1, { north: true, east: true }),
+    new Room(1, 1, { north: true, east: true, west: true }),
+    new Room(2, 1, { north: true, west: true })
+  ],
+  entrance: { x: 0, y: 0 },
+  exit: { x: 2, y: 1 }
+};
+const multiplePath = findConnectedPath(multiplePathPuzzle);
+assert.ok(multiplePath);
+assert.equal(multiplePath.at(-1), 5);
+
+// Obstacles and disconnected graphs must not be returned as valid paths.
+const blockedGraph = {
+  ...multiplePathPuzzle,
+  obstacles: [{ x: 2, y: 1 }]
+};
+assert.equal(findConnectedPath(blockedGraph), null);
+multiplePathPuzzle.rooms[5].baseConnections = { north: false, east: false, south: false, west: false };
+assert.equal(findConnectedPath(multiplePathPuzzle), null);
+
+// Reaching the exit is victory only when the puzzle graph is also solved.
+multiplePathPuzzle.rooms[5].baseConnections = { north: true, east: true, south: false, west: true };
+const exitPlayer = new Player(2, 1);
+assert.equal(isPlayerAtExit(multiplePathPuzzle, exitPlayer), true);
+assert.equal(isLevelComplete(multiplePathPuzzle, exitPlayer), false);
+
 const puzzle = createPuzzle();
 
 // The initial puzzle is not solved and has no false route to the exit.
@@ -104,6 +157,7 @@ assert.equal(findConnectedPath(puzzle), null);
 
 // Search the valid 0-3 clockwise rotations for each room on the route.
 const routeIndexes = [4, 5, 1, 2, 6, 7];
+let foundSolvedPuzzle = false;
 for (let mask = 0; mask < 4096; mask++) {
   const candidate = createPuzzle();
   let value = mask;
@@ -113,9 +167,10 @@ for (let mask = 0; mask < 4096; mask++) {
   });
   if (isPuzzleSolved(candidate)) {
     assert.ok(findConnectedPath(candidate));
-    console.log("Core mechanic tests passed");
-    process.exit(0);
+    foundSolvedPuzzle = true;
+    break;
   }
 }
 
-throw new Error("No solved rotation state was found");
+assert.equal(foundSolvedPuzzle, true);
+console.log("Core mechanic and pathfinding tests passed");

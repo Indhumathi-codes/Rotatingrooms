@@ -263,7 +263,7 @@
 
     if (player.tryMove(direction, puzzle)) {
       statusText.textContent = "Player moved.";
-      if (player.x === puzzle.exit.x && player.y === puzzle.exit.y) {
+      if (core.isLevelComplete(puzzle, player)) {
         state = "won";
         statusText.textContent = "You reached the exit.";
         boardHint.innerHTML = '<span class="hint-key">✓</span> EXIT REACHED';

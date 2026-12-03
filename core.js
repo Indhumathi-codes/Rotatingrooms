@@ -137,8 +137,20 @@
 
   function findConnectedPath(puzzle) {
     const { columns, rows, rooms, entrance, exit } = puzzle;
+    if (!Number.isInteger(columns) || !Number.isInteger(rows) ||
+      !entrance || !exit || !rooms || rooms.length !== columns * rows) return null;
+
     const startIndex = entrance.y * columns + entrance.x;
     const goalIndex = exit.y * columns + exit.x;
+    if (startIndex < 0 || goalIndex < 0 || startIndex >= rooms.length || goalIndex >= rooms.length) {
+      return null;
+    }
+
+    const obstacles = new Set((puzzle.obstacles || []).map(obstacle =>
+      obstacle.y * columns + obstacle.x
+    ));
+    if (obstacles.has(startIndex) || obstacles.has(goalIndex)) return null;
+
     const queue = [startIndex];
     const visited = new Set([startIndex]);
     const parent = new Map();
@@ -158,6 +170,7 @@
 
       const room = rooms[currentIndex];
       const connections = room.getConnections();
+      if (obstacles.has(currentIndex)) continue;
 
       DIRECTION_ORDER.forEach(direction => {
         if (!connections[direction]) return;
@@ -169,6 +182,7 @@
         const nextIndex = nextY * columns + nextX;
         if (visited.has(nextIndex)) return;
         const nextRoom = rooms[nextIndex];
+        if (obstacles.has(nextIndex)) return;
         if (!nextRoom.getConnections()[delta.opposite]) return;
 
         visited.add(nextIndex);
@@ -196,6 +210,41 @@
     return isEntranceConnected(puzzle) &&
       isExitConnected(puzzle) &&
       findConnectedPath(puzzle) !== null;
+  }
+
+  function areRoomsConnected(firstRoom, secondRoom) {
+    if (!firstRoom || !secondRoom) return false;
+    const dx = secondRoom.x - firstRoom.x;
+    const dy = secondRoom.y - firstRoom.y;
+    let firstDirection;
+    let secondDirection;
+    if (dx === 1 && dy === 0) {
+      firstDirection = DIRECTIONS.EAST;
+      secondDirection = DIRECTIONS.WEST;
+    } else if (dx === -1 && dy === 0) {
+      firstDirection = DIRECTIONS.WEST;
+      secondDirection = DIRECTIONS.EAST;
+    } else if (dx === 0 && dy === 1) {
+      firstDirection = DIRECTIONS.SOUTH;
+      secondDirection = DIRECTIONS.NORTH;
+    } else if (dx === 0 && dy === -1) {
+      firstDirection = DIRECTIONS.NORTH;
+      secondDirection = DIRECTIONS.SOUTH;
+    } else {
+      return false;
+    }
+    const firstConnections = firstRoom.getConnections();
+    const secondConnections = secondRoom.getConnections();
+    return firstConnections[firstDirection] && secondConnections[secondDirection];
+  }
+
+  function isPlayerAtExit(puzzle, player) {
+    if (!puzzle || !player) return false;
+    return player.x === puzzle.exit.x && player.y === puzzle.exit.y;
+  }
+
+  function isLevelComplete(puzzle, player) {
+    return isPuzzleSolved(puzzle) && isPlayerAtExit(puzzle, player);
   }
 
   class Player {
@@ -243,7 +292,10 @@
     Player,
     createPuzzle,
     rotateConnectionsClockwise,
+    areRoomsConnected,
     findConnectedPath,
-    isPuzzleSolved
+    isPuzzleSolved,
+    isPlayerAtExit,
+    isLevelComplete
   };
 });
