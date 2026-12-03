@@ -90,7 +90,8 @@ function createGame(initialStorage = {}) {
   [
     "gameCanvas", "statusText", "boardHint", "restartButton", "nextLevelButton",
     "levelCompletionOverlay", "completionNextLevelButton", "completionPlayAgainButton",
-    "completionMenuButton", "completionScoreText", "completionTimeText",
+    "completionMenuButton", "completionTitle", "completionMessage",
+    "completionScoreText", "completionTimeText",
     "mainMenu", "instructionsScreen", "gameScreen", "playGameButton",
     "instructionsButton", "instructionsBackButton", "instructionsPlayButton",
     "gameBackButton", "resetProgressButton", "highestUnlockedLevelText",
@@ -326,6 +327,8 @@ freshGame.pressKey("ArrowRight");
 assert.match(freshGame.elements.get("statusText").textContent, /Level 1 complete/);
 assert.equal(freshGame.elements.get("nextLevelButton").hidden, true);
 assert.equal(freshGame.elements.get("levelCompletionOverlay").hidden, false);
+assert.equal(freshGame.elements.get("completionTitle").textContent, "LEVEL 1 COMPLETED!");
+assert.equal(freshGame.elements.get("completionMessage").textContent, "Amazing! You solved the puzzle!");
 assert.equal(freshGame.elements.get("completionScoreText").textContent, "625");
 assert.match(freshGame.elements.get("completionTimeText").textContent, /^\d+:\d{2}$/);
 

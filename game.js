@@ -13,6 +13,8 @@
   const completionNextLevelButton = document.getElementById("completionNextLevelButton");
   const completionPlayAgainButton = document.getElementById("completionPlayAgainButton");
   const completionMenuButton = document.getElementById("completionMenuButton");
+  const completionTitle = document.getElementById("completionTitle");
+  const completionMessage = document.getElementById("completionMessage");
   const completionScoreText = document.getElementById("completionScoreText");
   const completionTimeText = document.getElementById("completionTimeText");
   const mainMenu = document.getElementById("mainMenu");
@@ -356,12 +358,18 @@
         : "Final victory — you cleared the gauntlet!",
       '<span class="hint-key">✓</span> LEVEL COMPLETE'
     );
-    if (levelIndex === 1) showLevelCompletion();
+    if (levelIndex === 1) showLevel1Completion();
   }
 
-  function showLevelCompletion() {
+  function showLevel1Completion() {
+    if (!levelCompletionOverlay) {
+      console.error("Level 1 completion overlay #levelCompletionOverlay was not found.");
+      return;
+    }
     if (levelIndex !== 1 || state !== GAME_STATE.WON || !levelCompletionOverlay.hidden) return;
 
+    completionTitle.textContent = "LEVEL 1 COMPLETED!";
+    completionMessage.textContent = "Amazing! You solved the puzzle!";
     completionScoreText.textContent = score.toLocaleString();
     completionTimeText.textContent = formatCompletionTime(elapsed);
     nextLevelButton.hidden = true;
