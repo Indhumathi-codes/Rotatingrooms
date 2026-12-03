@@ -33,6 +33,29 @@
           </div>
         </div>
 
+        <section class="game-hud" aria-label="Game status">
+          <div class="hud-stat">
+            <span class="stat-label">LEVEL</span>
+            <strong id="hudLevel">01 / TRAINING</strong>
+          </div>
+          <div class="hud-stat">
+            <span class="stat-label">SCORE</span>
+            <strong id="scoreText" aria-live="polite">0</strong>
+          </div>
+          <div class="hud-stat">
+            <span class="stat-label">ROTATIONS</span>
+            <strong id="rotationsText">0</strong>
+          </div>
+          <div class="hud-stat" id="timerStat" hidden>
+            <span class="stat-label">TIME LEFT</span>
+            <strong id="timerText" aria-live="polite"></strong>
+          </div>
+          <div class="hud-status">
+            <span class="stat-label">STATUS</span>
+            <strong id="statusText" aria-live="polite">Training level — no timer.</strong>
+          </div>
+        </section>
+
         <div class="board-wrap">
           <canvas id="gameCanvas" aria-label="Puzzle board. Click a room to rotate it clockwise." tabindex="0"></canvas>
           <div class="board-hint" id="boardHint"><span class="hint-key">↻</span> CLICK A ROOM TO ROTATE</div>
@@ -40,8 +63,7 @@
 
         <footer class="game-foot">
           <div class="legend"><span class="legend-entry"><i class="legend-door"></i> ENTRANCE</span><span class="legend-entry"><i class="legend-exit"></i> EXIT</span></div>
-          <span id="statusText">Training level — no timer.</span>
-          <span id="timerText" aria-live="polite"></span>
+          <span>ROOMS CONNECT WHEN THEIR DOORS ALIGN</span>
         </footer>
       </section>
 
