@@ -172,7 +172,7 @@ button { font: inherit; }
 .instruction-card p { margin: 0; color: #95a4ac; font-size: 12px; line-height: 1.65; }
 .instruction-card p b { color: #d9e3e4; font-weight: 600; }
 .instructions-actions { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #263441; padding-top: 18px; }
-.back-menu-button { margin-left: 0; }
+.back-menu-button { margin-left: 0; white-space: nowrap; }
 .compact-action { min-height: 38px; padding: 0 13px; }
 
 .game-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-bottom: 24px; }

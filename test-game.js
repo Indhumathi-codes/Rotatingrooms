@@ -75,6 +75,7 @@ function createGame(initialStorage = {}) {
   let now = 0;
   let nextFrameId = 0;
   let confirmResult = true;
+  let confirmCount = 0;
   const frames = new Map();
   const storedValues = new Map(Object.entries(initialStorage));
   const elements = new Map();
@@ -128,7 +129,10 @@ function createGame(initialStorage = {}) {
       setItem: (key, value) => storedValues.set(key, String(value)),
       removeItem: key => storedValues.delete(key)
     },
-    confirm: () => confirmResult,
+    confirm: () => {
+      confirmCount += 1;
+      return confirmResult;
+    },
     addEventListener(type, handler) {
       if (!windowListeners.has(type)) windowListeners.set(type, []);
       windowListeners.get(type).push(handler);
@@ -176,6 +180,7 @@ function createGame(initialStorage = {}) {
     getPendingFrameCount: () => frames.size,
     advanceTime,
     pressKey,
+    getConfirmCount: () => confirmCount,
     setConfirmResult: result => { confirmResult = result; }
   };
 }
@@ -241,9 +246,34 @@ for (const fraction of [0.17, 0.5]) {
 freshGame.advanceTime(200);
 freshGame.pressKey("ArrowRight");
 assert.equal(freshGame.elements.get("scoreText").textContent, "100");
+freshGame.setConfirmResult(false);
+freshGame.elements.get("gameBackButton").click();
+assert.equal(freshGame.elements.get("gameScreen").hidden, false);
+assert.equal(freshGame.elements.get("scoreText").textContent, "100");
+assert.equal(freshGame.elements.get("rotationsText").textContent, "2");
+freshGame.setConfirmResult(true);
+freshGame.elements.get("gameBackButton").click();
+assert.equal(freshGame.elements.get("gameScreen").hidden, true);
+assert.equal(freshGame.elements.get("scoreText").textContent, "0");
+assert.equal(freshGame.elements.get("rotationsText").textContent, "0");
+assert.equal(freshGame.getStoredValue(STORAGE_KEY), null);
+freshGame.elements.get("playGameButton").click();
+
+for (const fraction of [0.17, 0.5]) {
+  clickTrainingRoom(fraction);
+}
+freshGame.advanceTime(200);
+freshGame.pressKey("ArrowRight");
+assert.equal(freshGame.elements.get("scoreText").textContent, "100");
 freshGame.elements.get("restartButton").click();
 assert.equal(freshGame.elements.get("rotationsText").textContent, "0");
 assert.equal(freshGame.elements.get("scoreText").textContent, "0");
+const confirmationCountAfterRestart = freshGame.getConfirmCount();
+freshGame.elements.get("gameBackButton").click();
+assert.equal(freshGame.elements.get("gameScreen").hidden, true);
+assert.equal(freshGame.getConfirmCount(), confirmationCountAfterRestart);
+assert.equal(freshGame.elements.get("rotationsText").textContent, "0");
+freshGame.elements.get("playGameButton").click();
 
 for (const fraction of [0.17, 0.5, 0.83]) {
   clickTrainingRoom(fraction);
@@ -268,7 +298,7 @@ assert.equal(levelOneProgress.bestCompletionTimes[2], null);
 assert.equal(freshGame.elements.get("bestScoreText").textContent, "625");
 assert.equal(freshGame.elements.get("highestUnlockedLevelText").textContent, "LEVEL 2");
 
-// Level progression starts its timer; menu navigation pauses it without saving Level 2 progress.
+// Leaving Level 2 resets the active attempt while pausing its timer and preserving saved progress.
 freshGame.elements.get("nextLevelButton").click();
 assert.equal(freshGame.elements.get("hudLevel").textContent, "02 / GAUNTLET");
 assert.equal(freshGame.elements.get("timerStat").hidden, false);
@@ -277,14 +307,25 @@ freshGame.advanceTime(1500);
 const timerBeforePause = freshGame.elements.get("timerText").textContent;
 assert.ok(Number.parseInt(timerBeforePause, 10) < 75);
 
+freshGame.setConfirmResult(false);
 freshGame.elements.get("gameBackButton").click();
-freshGame.advanceTime(1500);
+assert.equal(freshGame.elements.get("gameScreen").hidden, false);
 assert.equal(freshGame.elements.get("timerText").textContent, timerBeforePause);
-assert.equal(freshGame.getPendingFrameCount(), 0);
-freshGame.elements.get("playGameButton").click();
 freshGame.advanceTime(1500);
 assert.ok(Number.parseInt(freshGame.elements.get("timerText").textContent, 10) <
   Number.parseInt(timerBeforePause, 10));
+
+freshGame.setConfirmResult(true);
+freshGame.elements.get("gameBackButton").click();
+assert.equal(freshGame.elements.get("gameScreen").hidden, true);
+assert.equal(freshGame.elements.get("timerText").textContent, "75s");
+assert.deepEqual(JSON.parse(freshGame.getStoredValue(STORAGE_KEY)), levelOneProgress);
+freshGame.advanceTime(1500);
+assert.equal(freshGame.elements.get("timerText").textContent, "75s");
+assert.equal(freshGame.getPendingFrameCount(), 0);
+freshGame.elements.get("playGameButton").click();
+freshGame.advanceTime(1500);
+assert.ok(Number.parseInt(freshGame.elements.get("timerText").textContent, 10) < 75);
 assert.equal(freshGame.getPendingFrameCount(), 1);
 
 // Restart resets the timed level and a timeout enters the lose state without saving it.

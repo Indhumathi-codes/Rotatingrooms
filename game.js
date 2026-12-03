@@ -297,6 +297,26 @@
     }
   }
 
+  function hasUnsavedLevelProgress() {
+    return moves > 0 || score > 0 || elapsed > 0 ||
+      player.x !== puzzle.entrance.x || player.y !== puzzle.entrance.y;
+  }
+
+  function returnToMenu() {
+    if (screenMode === "game" && state === GAME_STATE.PLAYING && hasUnsavedLevelProgress()) {
+      const shouldLeave = window.confirm(
+        "Return to the main menu? Your current level attempt will be discarded, but saved scores and completed levels will remain."
+      );
+      if (!shouldLeave) return;
+
+      const abandonedLevel = levelIndex;
+      showScreen("menu");
+      loadLevel(abandonedLevel);
+      return;
+    }
+    showScreen("menu");
+  }
+
   function updateHud() {
     scoreText.textContent = score.toLocaleString();
     rotationsText.textContent = String(moves);
@@ -956,10 +976,10 @@
   instructionsButton.addEventListener("click", () => showScreen("instructions"));
   instructionsBackButton.addEventListener("click", () => showScreen("menu"));
   instructionsPlayButton.addEventListener("click", () => showScreen("game"));
-  gameBackButton.addEventListener("click", () => showScreen("menu"));
+  gameBackButton.addEventListener("click", returnToMenu);
   brand.addEventListener("click", event => {
     event.preventDefault();
-    showScreen("menu");
+    returnToMenu();
   });
   levelButtons.forEach(button => {
     button.addEventListener("click", () => loadLevel(Number(button.dataset.level)));

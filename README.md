@@ -8,7 +8,7 @@ Rotating Rooms is a browser-based puzzle game built with HTML5 Canvas and vanill
 - Use the arrow keys or **W A S D** to move one room at a time.
 - Neighbouring rooms connect only when both sides have an open door.
 - Reach the exit after creating a valid entrance-to-exit path.
-- Use **Restart** to reset the current level. **Menu** pauses gameplay; the Level 2 timer pauses while away from the game.
+- Use **Restart** to reset the current level. **Back to Menu** returns to the main menu; leaving an active attempt asks for confirmation and discards only temporary level progress. Saved scores and completed levels remain intact, and the Level 2 timer and blockers stop while away.
 
 ## Levels and features
 
