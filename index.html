@@ -26,6 +26,31 @@
             <button class="menu-action primary-action" id="playGameButton">PLAY GAME <span aria-hidden="true">→</span></button>
             <button class="menu-action secondary-action" id="instructionsButton">HOW TO PLAY</button>
           </div>
+          <section class="progress-panel" aria-label="Saved local progress">
+            <div class="progress-panel-heading">
+              <span>LOCAL PROGRESS</span>
+              <button class="reset-progress-button" id="resetProgressButton" type="button">RESET PROGRESS</button>
+            </div>
+            <div class="progress-grid">
+              <div class="progress-stat">
+                <span>HIGHEST UNLOCKED</span>
+                <strong id="highestUnlockedLevelText">LEVEL 1</strong>
+              </div>
+              <div class="progress-stat">
+                <span>BEST SCORE</span>
+                <strong id="bestScoreText">0</strong>
+              </div>
+              <div class="progress-stat">
+                <span>COMPLETED</span>
+                <strong id="completedLevelsText">None yet</strong>
+              </div>
+              <div class="progress-stat">
+                <span>BEST TIMES</span>
+                <strong id="bestTimesText">L1 -- · L2 --</strong>
+              </div>
+            </div>
+            <p class="progress-notice" id="progressNotice" aria-live="polite" hidden></p>
+          </section>
           <p class="menu-note"><span class="live-dot"></span> TWO LEVELS · NO RUSH IN TRAINING</p>
         </div>
         <div class="menu-art" aria-hidden="true">

@@ -17,6 +17,12 @@
   const instructionsPlayButton = document.getElementById("instructionsPlayButton");
   const gameBackButton = document.getElementById("gameBackButton");
   const brand = document.querySelector(".brand");
+  const resetProgressButton = document.getElementById("resetProgressButton");
+  const highestUnlockedLevelText = document.getElementById("highestUnlockedLevelText");
+  const bestScoreText = document.getElementById("bestScoreText");
+  const completedLevelsText = document.getElementById("completedLevelsText");
+  const bestTimesText = document.getElementById("bestTimesText");
+  const progressNotice = document.getElementById("progressNotice");
   const timerText = document.getElementById("timerText");
   const timerStat = document.getElementById("timerStat");
   const hudLevel = document.getElementById("hudLevel");
@@ -26,6 +32,8 @@
   const eyebrow = gameScreen.querySelector(".eyebrow");
   const subtitle = document.querySelector(".subtitle");
   const TAU = Math.PI * 2;
+  const PROGRESS_STORAGE_KEY = "rotatingRoomsProgress";
+  const PROGRESS_SCHEMA_VERSION = 1;
   const GAME_STATE = Object.freeze({
     PLAYING: "playing",
     WON: "won",
@@ -33,6 +41,7 @@
   });
 
   let puzzle = core.createLevel1Puzzle();
+  let progress = readSavedProgress();
   let moves = 0;
   let score = 0;
   let visitedRooms = new Set();
@@ -57,6 +66,163 @@
   let exitEffect = null;
   let blockerHitEffect = null;
   let dpr = 1;
+
+  function createDefaultProgress() {
+    return {
+      version: PROGRESS_SCHEMA_VERSION,
+      highestUnlockedLevel: 1,
+      bestScore: 0,
+      completedLevels: [],
+      bestCompletionTimes: { 1: null, 2: null }
+    };
+  }
+
+  function isRecord(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function validateSavedProgress(value) {
+    if (!isRecord(value) ||
+      value.version !== PROGRESS_SCHEMA_VERSION ||
+      !Number.isInteger(value.highestUnlockedLevel) ||
+      (value.highestUnlockedLevel !== 1 && value.highestUnlockedLevel !== 2) ||
+      !Number.isSafeInteger(value.bestScore) ||
+      value.bestScore < 0 ||
+      !Array.isArray(value.completedLevels) ||
+      !value.completedLevels.every(level => level === 1 || level === 2) ||
+      !isRecord(value.bestCompletionTimes)) {
+      return null;
+    }
+
+    const completedLevels = [...new Set(value.completedLevels)].sort();
+    const bestCompletionTimes = {};
+    for (const level of [1, 2]) {
+      const time = value.bestCompletionTimes[level];
+      if (time !== null && (typeof time !== "number" || !Number.isFinite(time) || time < 0)) {
+        return null;
+      }
+      if (time !== null && !completedLevels.includes(level)) return null;
+      bestCompletionTimes[level] = time;
+    }
+
+    if (value.bestScore > 0 && completedLevels.length === 0) return null;
+    return {
+      version: PROGRESS_SCHEMA_VERSION,
+      highestUnlockedLevel: Math.max(
+        value.highestUnlockedLevel,
+        completedLevels.includes(1) || completedLevels.includes(2) ? 2 : 1
+      ),
+      bestScore: value.bestScore,
+      completedLevels,
+      bestCompletionTimes
+    };
+  }
+
+  function setProgressNotice(message) {
+    progressNotice.textContent = message;
+    progressNotice.hidden = !message;
+  }
+
+  function removeInvalidSavedProgress() {
+    try {
+      window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+    } catch (error) {
+      console.warn("Could not remove invalid saved progress.", error);
+    }
+  }
+
+  function readSavedProgress() {
+    let storedValue;
+    try {
+      storedValue = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    } catch (error) {
+      console.warn("Local progress could not be read in this browser.", error);
+      setProgressNotice("Local progress storage is unavailable in this browser.");
+      return createDefaultProgress();
+    }
+    if (storedValue === null) return createDefaultProgress();
+
+    let parsedValue;
+    try {
+      parsedValue = JSON.parse(storedValue);
+    } catch (error) {
+      console.warn("Saved progress was not valid JSON; starting fresh.", error);
+      removeInvalidSavedProgress();
+      setProgressNotice("Saved progress was invalid and has been cleared.");
+      return createDefaultProgress();
+    }
+
+    const validatedProgress = validateSavedProgress(parsedValue);
+    if (!validatedProgress) {
+      console.warn("Saved progress had an unsupported or invalid format; starting fresh.");
+      removeInvalidSavedProgress();
+      setProgressNotice("Saved progress was invalid and has been cleared.");
+      return createDefaultProgress();
+    }
+    return validatedProgress;
+  }
+
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress));
+      setProgressNotice("");
+      return true;
+    } catch (error) {
+      console.warn("Local progress could not be saved in this browser.", error);
+      setProgressNotice("Progress could not be saved in this browser.");
+      return false;
+    }
+  }
+
+  function formatCompletionTime(seconds) {
+    if (seconds === null) return "--";
+    const totalSeconds = Math.floor(seconds);
+    const minutes = Math.floor(totalSeconds / 60);
+    return `${minutes}:${String(totalSeconds % 60).padStart(2, "0")}`;
+  }
+
+  function updateProgressSummary() {
+    highestUnlockedLevelText.textContent = `LEVEL ${progress.highestUnlockedLevel}`;
+    bestScoreText.textContent = progress.bestScore.toLocaleString();
+    completedLevelsText.textContent = progress.completedLevels.length
+      ? progress.completedLevels.map(level => `Level ${level}`).join(" · ")
+      : "None yet";
+    bestTimesText.textContent =
+      `L1 ${formatCompletionTime(progress.bestCompletionTimes[1])} · ` +
+      `L2 ${formatCompletionTime(progress.bestCompletionTimes[2])}`;
+  }
+
+  function recordLevelCompletion(level, completedScore, completionTime) {
+    const completedLevels = [...new Set([...progress.completedLevels, level])].sort();
+    const previousBestTime = progress.bestCompletionTimes[level];
+    progress = {
+      version: PROGRESS_SCHEMA_VERSION,
+      highestUnlockedLevel: Math.max(progress.highestUnlockedLevel, Math.min(2, level + 1)),
+      bestScore: Math.max(progress.bestScore, completedScore),
+      completedLevels,
+      bestCompletionTimes: {
+        ...progress.bestCompletionTimes,
+        [level]: previousBestTime === null
+          ? completionTime
+          : Math.min(previousBestTime, completionTime)
+      }
+    };
+    saveProgress();
+    updateProgressSummary();
+  }
+
+  function resetSavedProgress() {
+    if (!window.confirm("Reset all saved Rotating Rooms progress? This cannot be undone.")) return;
+    progress = createDefaultProgress();
+    try {
+      window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+      setProgressNotice("Saved progress has been reset.");
+    } catch (error) {
+      console.warn("Saved progress could not be cleared in this browser.", error);
+      setProgressNotice("Progress was reset for this session, but could not be cleared from storage.");
+    }
+    updateProgressSummary();
+  }
 
   function cancelRoomAnimations() {
     rotationAnimationFrames.forEach(frameId => cancelAnimationFrame(frameId));
@@ -154,6 +320,7 @@
     const efficiencyBonus = Math.max(0, 500 - moves * 25);
     const timeBonus = levelIndex === 2 ? Math.floor(secondsLeft) * 10 : 0;
     score += efficiencyBonus + timeBonus;
+    recordLevelCompletion(levelIndex, score, elapsed);
     finishLevel(
       GAME_STATE.WON,
       levelIndex === 1
@@ -783,6 +950,7 @@
     }
   });
   restartButton.addEventListener("click", resetPuzzle);
+  resetProgressButton.addEventListener("click", resetSavedProgress);
   nextLevelButton.addEventListener("click", () => loadLevel(2));
   playGameButton.addEventListener("click", () => showScreen("game"));
   instructionsButton.addEventListener("click", () => showScreen("instructions"));
@@ -799,4 +967,5 @@
   window.addEventListener("resize", draw);
 
   loadLevel(1);
+  updateProgressSummary();
 })();

@@ -22,12 +22,17 @@ assert.equal(level1.columns, 3);
 assert.equal(level1.rows, 1);
 assert.equal(level1.timeLimit, undefined);
 assert.equal(isPuzzleSolved(level1), false);
+const level1Player = new Player(level1.entrance.x, level1.entrance.y);
 for (let roomIndex = 0; roomIndex < level1.rooms.length; roomIndex++) {
   level1.rooms[roomIndex].rotateClockwise();
   level1.rooms[roomIndex].rotateClockwise();
   level1.rooms[roomIndex].rotateClockwise();
 }
 assert.equal(isPuzzleSolved(level1), true);
+assert.equal(isLevelComplete(level1, level1Player), false);
+assert.equal(level1Player.tryMove("east", level1), true);
+assert.equal(level1Player.tryMove("east", level1), true);
+assert.equal(isLevelComplete(level1, level1Player), true);
 
 // Level 2 is larger, timed, and has moving blocker data.
 const level2 = createLevel2Puzzle();
@@ -55,6 +60,8 @@ for (let mask = 0; mask < 16384; mask++) {
 assert.ok(level2SolvedConfiguration);
 const level2Player = new Player(level2.exit.x, level2.exit.y);
 assert.equal(isLevelComplete(level2SolvedConfiguration, level2Player), true);
+const level2EntrancePlayer = new Player(level2.entrance.x, level2.entrance.y);
+assert.equal(isLevelComplete(level2SolvedConfiguration, level2EntrancePlayer), false);
 
 const blocker = new MovingBlocker([{ x: 1, y: 1 }, { x: 3, y: 1 }], 2);
 assert.deepEqual(blocker.getOccupiedCell(0), { x: 1, y: 1 });
@@ -151,6 +158,8 @@ const blockedPuzzle = {
 const blockedPlayer = new Player(0, 0);
 assert.equal(blockedPlayer.tryMove("east", blockedPuzzle), false);
 assert.deepEqual(blockedPlayer.getPosition(), { x: 0, y: 0 });
+assert.equal(blockedPlayer.tryMove("northeast", blockedPuzzle), false);
+assert.equal(areRoomsConnected(blockedPuzzle.rooms[0], new Room(2, 0, { west: true })), false);
 
 // Board edges and obstacles also block movement.
 const obstaclePuzzle = {
