@@ -50,6 +50,12 @@
   let lastFrameTime = performance.now();
   let animationFrameId = null;
   const rotationAnimationFrames = new Map();
+  let selectedRoomIndex = null;
+  let selectedRoomAt = 0;
+  let playerMoveAnimation = null;
+  let wallFeedback = null;
+  let exitEffect = null;
+  let blockerHitEffect = null;
   let dpr = 1;
 
   function cancelRoomAnimations() {
@@ -68,6 +74,7 @@
     nextLevelButton.hidden = !(nextState === GAME_STATE.WON && levelIndex === 1);
     updateHud();
     draw();
+    scheduleTick();
   }
 
   function loadLevel(index) {
@@ -80,6 +87,11 @@
     elapsed = 0;
     secondsLeft = puzzle.timeLimit || 0;
     state = GAME_STATE.PLAYING;
+    selectedRoomIndex = null;
+    playerMoveAnimation = null;
+    wallFeedback = null;
+    exitEffect = null;
+    blockerHitEffect = null;
     renderRotations = new Map(puzzle.rooms.map((room, index) => [index, room.rotation]));
     rotationTargets = new Map(renderRotations);
     player = new core.Player(puzzle.entrance.x, puzzle.entrance.y);
@@ -134,6 +146,11 @@
   function completeLevel() {
     if (completionBonusAwarded) return;
     completionBonusAwarded = true;
+    exitEffect = {
+      x: puzzle.exit.x,
+      y: puzzle.exit.y,
+      startedAt: performance.now()
+    };
     const efficiencyBonus = Math.max(0, 500 - moves * 25);
     const timeBonus = levelIndex === 2 ? Math.floor(secondsLeft) * 10 : 0;
     score += efficiencyBonus + timeBonus;
@@ -166,12 +183,12 @@
       const progress = Math.min((now - startedAt) / 140, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       renderRotations.set(index, startRotation + (targetRotation - startRotation) * eased);
-      draw();
+      draw(now);
       if (progress < 1) rotationAnimationFrames.set(index, requestAnimationFrame(update));
       else {
         renderRotations.set(index, targetRotation);
         rotationAnimationFrames.delete(index);
-        draw();
+        draw(now);
       }
     }
 
@@ -196,24 +213,36 @@
     ctx.roundRect(x, y, width, height, radius);
   }
 
-  function drawRoom(room, index, geometry) {
+  function drawRoom(room, index, geometry, now, route) {
     const { size, gap, pad, padY } = geometry;
     const left = pad + room.x * (size + gap);
     const top = padY + room.y * (size + gap);
     const cx = left + size / 2;
     const cy = top + size / 2;
-    const route = state === GAME_STATE.WON
-      ? new Set(core.findConnectedPath(puzzle) || [])
-      : new Set();
     const isLit = route.has(index);
+    const selectionProgress = Math.min((now - selectedRoomAt) / 620, 1);
+    const isSelected = selectedRoomIndex === index && selectionProgress < 1;
+    const selectionPulse = 1 - Math.abs(selectionProgress * 2 - 1);
     const angle = ((renderRotations.get(index) || 0) % 4) * Math.PI / 2;
 
+    ctx.save();
+    ctx.shadowColor = isSelected
+      ? "rgba(120, 240, 193, .55)"
+      : isLit ? "rgba(120, 240, 193, .18)" : "rgba(0, 0, 0, .28)";
+    ctx.shadowBlur = isSelected ? 12 + selectionPulse * 7 : isLit ? 9 : 6;
     roundRect(left, top, size, size, 6);
-    ctx.fillStyle = isLit ? "#1b3c39" : "#182431";
+    const background = ctx.createLinearGradient(left, top, left + size, top + size);
+    background.addColorStop(0, isLit ? "#214940" : isSelected ? "#263d4a" : "#20303e");
+    background.addColorStop(1, isLit ? "#142d31" : "#151f2b");
+    ctx.fillStyle = background;
     ctx.fill();
-    ctx.strokeStyle = isLit ? "rgba(120, 240, 193, .8)" : "#2b3b49";
-    ctx.lineWidth = isLit ? 1.3 : 1;
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = isSelected
+      ? `rgba(120, 240, 193, ${0.72 + selectionPulse * 0.28})`
+      : isLit ? "rgba(120, 240, 193, .82)" : "#344956";
+    ctx.lineWidth = isSelected || isLit ? 1.5 : 1;
     ctx.stroke();
+    ctx.restore();
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -222,7 +251,7 @@
     ctx.lineJoin = "round";
     const lineColor = isLit ? "#78f0c1" : "#455966";
     const stroke = Math.max(3, size * 0.058);
-    const outer = size * 0.38;
+    const outer = size * 0.48;
     const inner = size * 0.16;
     ctx.strokeStyle = lineColor;
     ctx.lineWidth = stroke;
@@ -248,53 +277,168 @@
     ctx.fillText(String(index + 1).padStart(2, "0"), left + size - 8, top + 14);
   }
 
-  function drawPort(room, label, side, color, geometry) {
+  function drawConnectionHints(geometry, now) {
+    const pulse = 0.24 + (Math.sin(now / 430) + 1) * 0.1;
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.strokeStyle = "#78f0c1";
+    ctx.fillStyle = "#a9ffda";
+    ctx.lineWidth = Math.max(1.5, geometry.size * 0.022);
+    ctx.lineCap = "round";
+    ctx.shadowColor = "rgba(120, 240, 193, .7)";
+    ctx.shadowBlur = 7;
+
+    puzzle.rooms.forEach(room => {
+      const currentIndex = room.y * puzzle.columns + room.x;
+      const currentLeft = geometry.pad + room.x * (geometry.size + geometry.gap);
+      const currentTop = geometry.padY + room.y * (geometry.size + geometry.gap);
+      const centerY = currentTop + geometry.size / 2;
+
+      if (room.x + 1 < puzzle.columns) {
+        const neighbor = puzzle.rooms[currentIndex + 1];
+        if (core.areRoomsConnected(room, neighbor)) {
+          const gapStart = currentLeft + geometry.size - 1;
+          const gapEnd = gapStart + geometry.gap + 2;
+          ctx.beginPath();
+          ctx.moveTo(gapStart, centerY);
+          ctx.lineTo(gapEnd, centerY);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc((gapStart + gapEnd) / 2, centerY, Math.max(1.5, geometry.size * 0.025), 0, TAU);
+          ctx.fill();
+        }
+      }
+
+      if (room.y + 1 < puzzle.rows) {
+        const neighbor = puzzle.rooms[currentIndex + puzzle.columns];
+        if (core.areRoomsConnected(room, neighbor)) {
+          const gapStart = currentTop + geometry.size - 1;
+          const gapEnd = gapStart + geometry.gap + 2;
+          const centerX = currentLeft + geometry.size / 2;
+          ctx.beginPath();
+          ctx.moveTo(centerX, gapStart);
+          ctx.lineTo(centerX, gapEnd);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(centerX, (gapStart + gapEnd) / 2, Math.max(1.5, geometry.size * 0.025), 0, TAU);
+          ctx.fill();
+        }
+      }
+    });
+    ctx.restore();
+  }
+
+  function drawPort(room, label, side, color, geometry, now) {
     const left = geometry.pad + room.x * (geometry.size + geometry.gap);
     const top = geometry.padY + room.y * (geometry.size + geometry.gap);
     const y = top + geometry.size / 2;
     const x = side === "left" ? left : left + geometry.size;
+    const direction = side === "left" ? -1 : 1;
+    const beaconX = x + direction * 13;
+    const pulse = (Math.sin(now / 260) + 1) / 2;
+
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10 + pulse * 5;
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(x + (side === "left" ? -12 : 0), y);
-    ctx.lineTo(x + (side === "left" ? 0 : 12), y);
+    ctx.moveTo(x, y);
+    ctx.lineTo(beaconX, y);
     ctx.stroke();
+    ctx.globalAlpha = 0.28 + pulse * 0.22;
     ctx.beginPath();
-    ctx.arc(x + (side === "left" ? -13 : 13), y, 3, 0, TAU);
+    ctx.arc(beaconX, y, 5 + pulse * 2, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(beaconX, y, 3.2, 0, TAU);
     ctx.fill();
+    ctx.restore();
+
+    const badgeWidth = 25;
+    const badgeX = side === "left" ? left + 7 : left + geometry.size - badgeWidth - 7;
+    const badgeY = top + 7;
+    ctx.save();
+    roundRect(badgeX, badgeY, badgeWidth, 14, 4);
+    ctx.fillStyle = label === "IN" ? "rgba(120, 240, 193, .13)" : "rgba(255, 181, 107, .14)";
+    ctx.fill();
+    ctx.strokeStyle = label === "IN" ? "rgba(120, 240, 193, .42)" : "rgba(255, 181, 107, .45)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = color;
     ctx.font = '500 8px "DM Mono", monospace';
-    ctx.textAlign = side === "left" ? "left" : "right";
-    ctx.fillText(label, side === "left" ? left + 7 : left + geometry.size - 7, top + 13);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, badgeX + badgeWidth / 2, badgeY + 7);
+    ctx.restore();
   }
 
-  function drawPlayer(geometry) {
+  function getRenderedPlayerPosition(now) {
+    if (!player) return null;
+    if (!playerMoveAnimation) return { x: player.x, y: player.y };
+    const progress = Math.min((now - playerMoveAnimation.startedAt) / playerMoveAnimation.duration, 1);
+    if (progress >= 1) {
+      playerMoveAnimation = null;
+      return { x: player.x, y: player.y };
+    }
+    const eased = 1 - Math.pow(1 - progress, 3);
+    return {
+      x: playerMoveAnimation.from.x + (playerMoveAnimation.to.x - playerMoveAnimation.from.x) * eased,
+      y: playerMoveAnimation.from.y + (playerMoveAnimation.to.y - playerMoveAnimation.from.y) * eased
+    };
+  }
+
+  function drawPlayer(geometry, now) {
     if (!player) return;
-    const left = geometry.pad + player.x * (geometry.size + geometry.gap);
-    const top = geometry.padY + player.y * (geometry.size + geometry.gap);
+    const position = getRenderedPlayerPosition(now);
+    const left = geometry.pad + position.x * (geometry.size + geometry.gap);
+    const top = geometry.padY + position.y * (geometry.size + geometry.gap);
     const cx = left + geometry.size / 2;
     const cy = top + geometry.size / 2;
     const radius = Math.max(5, geometry.size * 0.13);
 
     ctx.save();
-    ctx.shadowColor = "rgba(120, 240, 193, .55)";
-    ctx.shadowBlur = radius;
+    ctx.fillStyle = "rgba(0, 0, 0, .28)";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + radius * 0.72, radius * 0.88, radius * 0.32, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(120, 240, 193, .22)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 1.38, 0, TAU);
+    ctx.stroke();
+    ctx.shadowColor = "rgba(120, 240, 193, .7)";
+    ctx.shadowBlur = radius * 1.4;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, TAU);
-    ctx.fillStyle = "#eff4f5";
+    const body = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+    body.addColorStop(0, "#ffffff");
+    body.addColorStop(.58, "#c8ffe8");
+    body.addColorStop(1, "#78dcb5");
+    ctx.fillStyle = body;
     ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255, 255, 255, .9)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.beginPath();
     ctx.arc(cx - radius * 0.25, cy - radius * 0.15, radius * 0.13, 0, TAU);
     ctx.arc(cx + radius * 0.25, cy - radius * 0.15, radius * 0.13, 0, TAU);
     ctx.fillStyle = "#101923";
     ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx - radius * .4, cy - radius * .48, radius * .17, 0, TAU);
+    ctx.fillStyle = "rgba(255, 255, 255, .85)";
+    ctx.fill();
     ctx.restore();
   }
 
   function drawBlockers(geometry) {
     blockers.forEach(blocker => {
-      const position = blocker.getOccupiedCell(elapsed);
+      const position = blocker.getPosition(elapsed);
       if (!position) return;
       if (position.x < 0 || position.x >= puzzle.columns ||
         position.y < 0 || position.y >= puzzle.rows) return;
@@ -302,12 +446,18 @@
       const top = geometry.padY + position.y * (geometry.size + geometry.gap);
       const cx = left + geometry.size / 2;
       const cy = top + geometry.size / 2;
-      const radius = geometry.size * 0.24;
+      const radius = geometry.size * 0.23;
       ctx.save();
+      ctx.shadowColor = "rgba(255, 143, 96, .45)";
+      ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, TAU);
-      ctx.fillStyle = "#ffb56b";
+      const fill = ctx.createRadialGradient(cx - radius * .25, cy - radius * .3, 1, cx, cy, radius);
+      fill.addColorStop(0, "#ffe0aa");
+      fill.addColorStop(1, "#ff945f");
+      ctx.fillStyle = fill;
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.strokeStyle = "#40291d";
       ctx.lineWidth = 2;
       ctx.stroke();
@@ -320,55 +470,166 @@
     });
   }
 
+  function drawWallFeedback(geometry, now) {
+    if (!wallFeedback) return;
+    const progress = (now - wallFeedback.startedAt) / 330;
+    if (progress >= 1) {
+      wallFeedback = null;
+      return;
+    }
+
+    const roomLeft = geometry.pad + wallFeedback.x * (geometry.size + geometry.gap);
+    const roomTop = geometry.padY + wallFeedback.y * (geometry.size + geometry.gap);
+    const centerX = roomLeft + geometry.size / 2;
+    const centerY = roomTop + geometry.size / 2;
+    const shake = Math.sin(now / 18) * 2.5 * (1 - progress);
+    const positions = {
+      north: [centerX + shake, roomTop + 4, 1, 0],
+      east: [roomLeft + geometry.size - 4, centerY + shake, 0, 1],
+      south: [centerX + shake, roomTop + geometry.size - 4, 1, 0],
+      west: [roomLeft + 4, centerY + shake, 0, 1]
+    };
+    const [x, y, horizontal, vertical] = positions[wallFeedback.direction];
+    ctx.save();
+    ctx.globalAlpha = 1 - progress;
+    ctx.strokeStyle = "#ff8c79";
+    ctx.shadowColor = "#ff695e";
+    ctx.shadowBlur = 9;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x - horizontal * 8, y - vertical * 8);
+    ctx.lineTo(x + horizontal * 8, y + vertical * 8);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawExitEffect(geometry, now) {
+    if (!exitEffect) return;
+    const progress = (now - exitEffect.startedAt) / 950;
+    if (progress >= 1) {
+      exitEffect = null;
+      return;
+    }
+    const cx = geometry.pad + exitEffect.x * (geometry.size + geometry.gap) + geometry.size / 2;
+    const cy = geometry.padY + exitEffect.y * (geometry.size + geometry.gap) + geometry.size / 2;
+    ctx.save();
+    ctx.globalAlpha = 1 - progress;
+    ctx.strokeStyle = "#ffbd78";
+    ctx.shadowColor = "#ffad68";
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, geometry.size * (.2 + progress * .38), 0, TAU);
+    ctx.stroke();
+    for (let index = 0; index < 8; index++) {
+      const angle = index * TAU / 8;
+      const inner = geometry.size * (.25 + progress * .18);
+      const outer = inner + geometry.size * .08;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+      ctx.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBlockerHitEffect(geometry, now) {
+    if (!blockerHitEffect) return;
+    const progress = (now - blockerHitEffect.startedAt) / 600;
+    if (progress >= 1) {
+      blockerHitEffect = null;
+      return;
+    }
+    const cx = geometry.pad + blockerHitEffect.x * (geometry.size + geometry.gap) + geometry.size / 2;
+    const cy = geometry.padY + blockerHitEffect.y * (geometry.size + geometry.gap) + geometry.size / 2;
+    ctx.save();
+    ctx.globalAlpha = 1 - progress;
+    ctx.strokeStyle = "#ff765f";
+    ctx.shadowColor = "#ff594f";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, geometry.size * (.18 + progress * .34), 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = "#ffd1aa";
+    ctx.font = `700 ${Math.max(14, geometry.size * .24)}px "DM Mono", monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("!", cx, cy);
+    ctx.restore();
+  }
+
+  function hasTransientVisuals(now) {
+    return (selectedRoomIndex !== null && now - selectedRoomAt < 620) ||
+      (playerMoveAnimation && now - playerMoveAnimation.startedAt < playerMoveAnimation.duration) ||
+      (wallFeedback && now - wallFeedback.startedAt < 330) ||
+      (exitEffect && now - exitEffect.startedAt < 950) ||
+      (blockerHitEffect && now - blockerHitEffect.startedAt < 600);
+  }
+
   function updateBlockerPositions() {
     puzzle.obstacles = blockers.map(blocker => blocker.getOccupiedCell(elapsed)).filter(Boolean);
   }
 
+  function finishFromBlockerCollision() {
+    blockerHitEffect = {
+      x: player.x,
+      y: player.y,
+      startedAt: performance.now()
+    };
+    finishLevel(
+      GAME_STATE.LOST,
+      "Game over — a moving blocker caught you. Restart Level 2 to try again.",
+      '<span class="hint-key">×</span> BLOCKER HIT'
+    );
+  }
+
   function tick(now) {
     animationFrameId = null;
-    if (screenMode !== "game" || state !== GAME_STATE.PLAYING) return;
-    const delta = Math.min((now - lastFrameTime) / 1000, 0.1);
-    lastFrameTime = now;
-    elapsed += delta;
-    if (levelIndex === 2) {
-      secondsLeft = Math.max(0, secondsLeft - delta);
-      if (secondsLeft <= 0) {
-        finishLevel(
-          GAME_STATE.LOST,
-          "Game over — time ran out. Restart Level 2 to try again.",
-          '<span class="hint-key">↻</span> RESTART TO TRY AGAIN'
-        );
+    if (screenMode !== "game") return;
+    if (state === GAME_STATE.PLAYING) {
+      const delta = Math.min((now - lastFrameTime) / 1000, 0.1);
+      lastFrameTime = now;
+      elapsed += delta;
+      if (levelIndex === 2) {
+        secondsLeft = Math.max(0, secondsLeft - delta);
+        if (secondsLeft <= 0) {
+          finishLevel(
+            GAME_STATE.LOST,
+            "Game over — time ran out. Restart Level 2 to try again.",
+            '<span class="hint-key">↻</span> RESTART TO TRY AGAIN'
+          );
+        }
+      }
+      if (state === GAME_STATE.PLAYING) {
+        updateBlockerPositions();
+        if (puzzle.obstacles.some(obstacle =>
+          obstacle.x === player.x && obstacle.y === player.y
+        )) {
+          finishFromBlockerCollision();
+        }
       }
     }
-    if (state !== GAME_STATE.PLAYING) return;
-    updateBlockerPositions();
-    if (puzzle.obstacles.some(obstacle =>
-      obstacle.x === player.x && obstacle.y === player.y
-    )) {
-      finishLevel(
-        GAME_STATE.LOST,
-        "Game over — a moving blocker caught you. Restart Level 2 to try again.",
-        '<span class="hint-key">×</span> BLOCKER HIT'
-      );
-      return;
-    }
-    updateHud();
-    draw();
+    if (state === GAME_STATE.PLAYING) updateHud();
+    draw(now);
     scheduleTick();
   }
 
   function scheduleTick() {
-    if (screenMode === "game" && state === GAME_STATE.PLAYING && animationFrameId === null) {
+    if (screenMode === "game" &&
+      (state === GAME_STATE.PLAYING || hasTransientVisuals(performance.now())) &&
+      animationFrameId === null) {
       animationFrameId = requestAnimationFrame(tick);
     }
   }
 
-  function draw() {
+  function draw(now = performance.now()) {
     const { width, height } = getCanvasSize();
     if (!width || !height) return;
     ctx.clearRect(0, 0, width, height);
 
-    const pad = 8;
+    const pad = 20;
     const gap = Math.min(12, width * 0.018);
     const size = Math.min(
       (width - pad * 2 - gap * (puzzle.columns - 1)) / puzzle.columns,
@@ -384,14 +645,19 @@
     };
     boardGeometry = { ...geometry, width, height };
 
-    puzzle.rooms.forEach((room, index) => drawRoom(room, index, geometry));
+    const route = state === GAME_STATE.WON
+      ? new Set(core.findConnectedPath(puzzle) || [])
+      : new Set();
+    puzzle.rooms.forEach((room, index) => drawRoom(room, index, geometry, now, route));
+    drawConnectionHints(geometry, now);
 
     const entranceIndex = puzzle.entrance.y * puzzle.columns + puzzle.entrance.x;
     const exitIndex = puzzle.exit.y * puzzle.columns + puzzle.exit.x;
-    drawPort(puzzle.rooms[entranceIndex], "IN", "left", "#78f0c1", geometry);
-    drawPort(puzzle.rooms[exitIndex], "OUT", "right", "#ffb56b", geometry);
-    drawPlayer(geometry);
+    drawPort(puzzle.rooms[entranceIndex], "IN", "left", "#78f0c1", geometry, now);
+    drawPort(puzzle.rooms[exitIndex], "OUT", "right", "#ffb56b", geometry, now);
+    drawPlayer(geometry, now);
     drawBlockers(geometry);
+    drawWallFeedback(geometry, now);
 
     if (state === GAME_STATE.WON) {
       ctx.fillStyle = "rgba(8, 13, 19, .74)";
@@ -414,6 +680,8 @@
       ctx.font = '11px "DM Sans", sans-serif';
       ctx.fillText("Press restart to retry this level", width / 2, height / 2 + 17);
     }
+    drawExitEffect(geometry, now);
+    drawBlockerHitEffect(geometry, now);
   }
 
   function rotateRoomAt(x, y) {
@@ -428,6 +696,8 @@
     if (localX > size || localY > size) return;
 
     const index = row * puzzle.columns + col;
+    selectedRoomIndex = index;
+    selectedRoomAt = performance.now();
     puzzle.rooms[index].rotateClockwise();
     animateRoomRotation(index);
     moves++;
@@ -439,7 +709,7 @@
       statusText.textContent = "Keep rotating. Align the neighbouring doors.";
     }
     updateHud();
-    draw();
+    draw(selectedRoomAt);
   }
 
   canvas.addEventListener("click", event => {
@@ -476,15 +746,19 @@
     if (puzzle.obstacles.some(obstacle =>
       obstacle.x === player.x && obstacle.y === player.y
     )) {
-      finishLevel(
-        GAME_STATE.LOST,
-        "Game over — a moving blocker caught you. Restart Level 2 to try again.",
-        '<span class="hint-key">×</span> BLOCKER HIT'
-      );
+      finishFromBlockerCollision();
       return;
     }
 
+    const now = performance.now();
+    const from = getRenderedPlayerPosition(now);
     if (player.tryMove(direction, puzzle)) {
+      playerMoveAnimation = {
+        from,
+        to: { x: player.x, y: player.y },
+        startedAt: now,
+        duration: 210
+      };
       const visitedIndex = player.y * puzzle.columns + player.x;
       if (!visitedRooms.has(visitedIndex)) {
         visitedRooms.add(visitedIndex);
@@ -495,10 +769,17 @@
         completeLevel();
       }
       updateHud();
-      draw();
+      draw(now);
     } else {
+      wallFeedback = {
+        x: player.x,
+        y: player.y,
+        direction,
+        startedAt: now
+      };
       statusText.textContent = "Blocked by a wall or disconnected room.";
       updateHud();
+      draw(now);
     }
   });
   restartButton.addEventListener("click", resetPuzzle);
