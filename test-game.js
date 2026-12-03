@@ -219,14 +219,34 @@ assert.equal(freshGame.elements.get("scoreText").textContent, "0");
 const board = freshGame.elements.get("gameCanvas");
 const boardWidth = board.getBoundingClientRect().width;
 const boardHeight = board.getBoundingClientRect().height;
-board.dispatch("click", { clientX: boardWidth * 0.17, clientY: boardHeight / 2 });
-assert.equal(freshGame.elements.get("rotationsText").textContent, "1");
+const clickTrainingRoom = fraction => board.dispatch("click", {
+  clientX: boardWidth * fraction,
+  clientY: boardHeight / 2
+});
+for (const fraction of [0.17, 0.5, 0.83]) {
+  clickTrainingRoom(fraction);
+}
+freshGame.advanceTime(200);
+freshGame.pressKey("ArrowRight");
+assert.equal(freshGame.elements.get("scoreText").textContent, "100");
 freshGame.elements.get("restartButton").click();
 assert.equal(freshGame.elements.get("rotationsText").textContent, "0");
+assert.equal(freshGame.elements.get("scoreText").textContent, "0");
 assert.equal(freshGame.elements.get("statusText").textContent, "Training level — no timer.");
 
+// After restart the player is back at the entrance, so turning the first two rooms opens a step east.
+for (const fraction of [0.17, 0.5]) {
+  clickTrainingRoom(fraction);
+}
+freshGame.advanceTime(200);
+freshGame.pressKey("ArrowRight");
+assert.equal(freshGame.elements.get("scoreText").textContent, "100");
+freshGame.elements.get("restartButton").click();
+assert.equal(freshGame.elements.get("rotationsText").textContent, "0");
+assert.equal(freshGame.elements.get("scoreText").textContent, "0");
+
 for (const fraction of [0.17, 0.5, 0.83]) {
-  board.dispatch("click", { clientX: boardWidth * fraction, clientY: boardHeight / 2 });
+  clickTrainingRoom(fraction);
 }
 freshGame.advanceTime(200);
 assert.equal(freshGame.elements.get("rotationsText").textContent, "3");
