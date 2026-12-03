@@ -20,22 +20,11 @@
       <section class="game-card" aria-label="Rotating Rooms puzzle game">
         <div class="game-head">
           <div>
-            <div class="eyebrow"><span class="eyebrow-line"></span> SPATIAL REASONING / 02 LEVELS</div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> SPATIAL REASONING</div>
             <h1>Find your <span>way through.</span></h1>
             <p class="subtitle">Rotate rooms. Connect the entrance to the exit.</p>
           </div>
-          <div class="level-picker" aria-label="Choose level">
-            <button class="level-button active" data-level="0">01 <span>WARM UP</span></button>
-            <button class="level-button" data-level="1">02 <span>THE GAUNTLET</span></button>
-          </div>
-        </div>
-
-        <div class="stats-bar">
-          <div class="stat"><span class="stat-label">LEVEL</span><strong id="levelLabel">01 <small>/ 02</small></strong></div>
-          <div class="stat"><span class="stat-label">ROTATIONS</span><strong id="movesLabel">00</strong></div>
-          <div class="stat"><span class="stat-label">BEST</span><strong id="bestLabel">—</strong></div>
-          <div class="stat timer-stat"><span class="stat-label">TIME</span><strong id="timerLabel">∞</strong></div>
-          <button class="restart-button" id="restartButton" aria-label="Restart level"><span aria-hidden="true">↻</span> RESTART</button>
+          <button class="restart-button" id="restartButton" aria-label="Restart puzzle"><span aria-hidden="true">↻</span> RESTART</button>
         </div>
 
         <div class="board-wrap">
@@ -51,6 +40,7 @@
 
       <footer class="site-foot"><span>ROOMS ARE CONNECTED WHEN THEIR DOORS ALIGN</span><span>DESIGNED TO MAKE YOU THINK <b>↗</b></span></footer>
     </main>
+    <script src="core.js"></script>
     <script src="game.js"></script>
   </body>
 </html>

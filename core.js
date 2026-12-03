@@ -1,0 +1,210 @@
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  root.RotatingRoomsCore = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  const DIRECTIONS = Object.freeze({
+    NORTH: "north",
+    EAST: "east",
+    SOUTH: "south",
+    WEST: "west"
+  });
+
+  const DIRECTION_ORDER = [
+    DIRECTIONS.NORTH,
+    DIRECTIONS.EAST,
+    DIRECTIONS.SOUTH,
+    DIRECTIONS.WEST
+  ];
+
+  const DIRECTION_DELTAS = Object.freeze({
+    north: { x: 0, y: -1, opposite: DIRECTIONS.SOUTH },
+    east: { x: 1, y: 0, opposite: DIRECTIONS.WEST },
+    south: { x: 0, y: 1, opposite: DIRECTIONS.NORTH },
+    west: { x: -1, y: 0, opposite: DIRECTIONS.EAST }
+  });
+
+  class Room {
+    constructor(x, y, baseConnections, rotation = 0) {
+      this.x = x;
+      this.y = y;
+      this.baseConnections = normalizeConnections(baseConnections);
+      this.rotation = ((rotation % 4) + 4) % 4;
+    }
+
+    getConnections() {
+      const connections = Object.fromEntries(DIRECTION_ORDER.map(direction => [direction, false]));
+      DIRECTION_ORDER.forEach((direction, index) => {
+        const rotatedIndex = (index + this.rotation) % 4;
+        connections[DIRECTION_ORDER[rotatedIndex]] = this.baseConnections[direction];
+      });
+      return connections;
+    }
+
+    rotateClockwise() {
+      this.rotation = (this.rotation + 1) % 4;
+      return this.getConnections();
+    }
+  }
+
+  function normalizeConnections(connections) {
+    if (Array.isArray(connections)) {
+      return Object.fromEntries(DIRECTION_ORDER.map(direction => [
+        direction,
+        connections.includes(direction)
+      ]));
+    }
+    return Object.fromEntries(DIRECTION_ORDER.map(direction => [
+      direction,
+      Boolean(connections && connections[direction])
+    ]));
+  }
+
+  function rotateConnectionsClockwise(connections) {
+    const normalized = normalizeConnections(connections);
+    return {
+      north: normalized.west,
+      east: normalized.north,
+      south: normalized.east,
+      west: normalized.south
+    };
+  }
+
+  function getTargetConnections(path, pathIndex) {
+    const [x, y] = path[pathIndex];
+    const connections = { north: false, east: false, south: false, west: false };
+
+    if (pathIndex === 0) connections.west = true;
+    if (pathIndex === path.length - 1) connections.east = true;
+
+    if (pathIndex > 0) {
+      const [previousX, previousY] = path[pathIndex - 1];
+      if (previousX < x) connections.west = true;
+      else if (previousX > x) connections.east = true;
+      else if (previousY < y) connections.north = true;
+      else if (previousY > y) connections.south = true;
+    }
+
+    if (pathIndex < path.length - 1) {
+      const [nextX, nextY] = path[pathIndex + 1];
+      if (nextX > x) connections.east = true;
+      else if (nextX < x) connections.west = true;
+      else if (nextY > y) connections.south = true;
+      else if (nextY < y) connections.north = true;
+    }
+
+    return connections;
+  }
+
+  function createPuzzle() {
+    const columns = 4;
+    const rows = 3;
+    const path = [[0, 1], [1, 1], [1, 0], [2, 0], [2, 1], [3, 1]];
+    const roomData = [
+      { x: 0, y: 0, baseConnections: ["south", "west"] },
+      { x: 1, y: 0, baseConnections: ["east", "south"] },
+      { x: 2, y: 0, baseConnections: ["south", "west"] },
+      { x: 3, y: 0, baseConnections: ["east", "south"] },
+      { x: 0, y: 1, baseConnections: ["east", "west"] },
+      { x: 1, y: 1, baseConnections: ["east", "west"] },
+      { x: 2, y: 1, baseConnections: ["east", "west"] },
+      { x: 3, y: 1, baseConnections: ["east", "west"] },
+      { x: 0, y: 2, baseConnections: ["east", "south"] },
+      { x: 1, y: 2, baseConnections: ["south", "west"] },
+      { x: 2, y: 2, baseConnections: ["east", "south"] },
+      { x: 3, y: 2, baseConnections: ["south", "west"] }
+    ];
+
+    const rooms = roomData.map(room => {
+      const pathIndex = path.findIndex(([x, y]) => x === room.x && y === room.y);
+      if (pathIndex < 0) return new Room(room.x, room.y, room.baseConnections);
+
+      const target = getTargetConnections(path, pathIndex);
+      let baseConnections = target;
+      const scrambleTurns = (pathIndex % 3) + 1;
+      for (let turn = 0; turn < scrambleTurns; turn++) {
+        baseConnections = rotateConnectionsClockwise(baseConnections);
+      }
+      return new Room(room.x, room.y, baseConnections);
+    });
+
+    const entrance = { x: 0, y: 1 };
+    const exit = { x: 3, y: 1 };
+    return { columns, rows, rooms, entrance, exit, path };
+  }
+
+  function findConnectedPath(puzzle) {
+    const { columns, rows, rooms, entrance, exit } = puzzle;
+    const startIndex = entrance.y * columns + entrance.x;
+    const goalIndex = exit.y * columns + exit.x;
+    const queue = [startIndex];
+    const visited = new Set([startIndex]);
+    const parent = new Map();
+
+    while (queue.length) {
+      const currentIndex = queue.shift();
+      if (currentIndex === goalIndex) {
+        const route = [];
+        let cursor = goalIndex;
+        while (cursor !== undefined) {
+          route.push(cursor);
+          cursor = parent.get(cursor);
+        }
+        route.reverse();
+        return route;
+      }
+
+      const room = rooms[currentIndex];
+      const connections = room.getConnections();
+
+      DIRECTION_ORDER.forEach(direction => {
+        if (!connections[direction]) return;
+        const delta = DIRECTION_DELTAS[direction];
+        const nextX = room.x + delta.x;
+        const nextY = room.y + delta.y;
+        if (nextX < 0 || nextX >= columns || nextY < 0 || nextY >= rows) return;
+
+        const nextIndex = nextY * columns + nextX;
+        if (visited.has(nextIndex)) return;
+        const nextRoom = rooms[nextIndex];
+        if (!nextRoom.getConnections()[delta.opposite]) return;
+
+        visited.add(nextIndex);
+        parent.set(nextIndex, currentIndex);
+        queue.push(nextIndex);
+      });
+    }
+
+    return null;
+  }
+
+  function isEntranceConnected(puzzle) {
+    const entranceIndex = puzzle.entrance.y * puzzle.columns + puzzle.entrance.x;
+    const entranceConnections = puzzle.rooms[entranceIndex].getConnections();
+    return entranceConnections[DIRECTIONS.WEST];
+  }
+
+  function isExitConnected(puzzle) {
+    const exitIndex = puzzle.exit.y * puzzle.columns + puzzle.exit.x;
+    const exitConnections = puzzle.rooms[exitIndex].getConnections();
+    return exitConnections[DIRECTIONS.EAST];
+  }
+
+  function isPuzzleSolved(puzzle) {
+    return isEntranceConnected(puzzle) &&
+      isExitConnected(puzzle) &&
+      findConnectedPath(puzzle) !== null;
+  }
+
+  return {
+    DIRECTIONS,
+    DIRECTION_ORDER,
+    Room,
+    createPuzzle,
+    rotateConnectionsClockwise,
+    findConnectedPath,
+    isPuzzleSolved
+  };
+});
