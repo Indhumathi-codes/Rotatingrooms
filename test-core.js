@@ -20,6 +20,7 @@ const level1 = createLevel1Puzzle();
 assert.equal(level1.level, 1);
 assert.equal(level1.columns, 3);
 assert.equal(level1.rows, 1);
+assert.equal(level1.timeLimit, undefined);
 assert.equal(isPuzzleSolved(level1), false);
 for (let roomIndex = 0; roomIndex < level1.rooms.length; roomIndex++) {
   level1.rooms[roomIndex].rotateClockwise();
@@ -71,9 +72,21 @@ assert.deepEqual(room.getConnections(), {
 });
 assert.equal(room.rotation, 1);
 
-// Repeating the turn four times returns to the original orientation.
+// Each clockwise turn advances the opening through the four compass directions.
 room.rotateClockwise();
+assert.deepEqual(room.getConnections(), {
+  north: false,
+  east: false,
+  south: true,
+  west: false
+});
 room.rotateClockwise();
+assert.deepEqual(room.getConnections(), {
+  north: false,
+  east: false,
+  south: false,
+  west: true
+});
 room.rotateClockwise();
 assert.equal(room.rotation, 0);
 assert.deepEqual(room.getConnections(), {
@@ -153,15 +166,34 @@ const obstaclePlayer = new Player(0, 0);
 assert.equal(obstaclePlayer.tryMove("east", obstaclePuzzle), false);
 assert.equal(obstaclePlayer.tryMove("west", obstaclePuzzle), false);
 
-// Neighbour checks require both rooms to expose the matching side.
-assert.equal(areRoomsConnected(
-  new Room(0, 0, { east: true }),
-  new Room(1, 0, { west: true })
-), true);
-assert.equal(areRoomsConnected(
-  new Room(0, 0, { east: true }),
-  new Room(1, 0, { west: false })
-), false);
+// Moving blocker occupancy immediately prevents movement and clears after it passes.
+const patrol = new MovingBlocker([{ x: 1, y: 0 }, { x: 2, y: 0 }], 1.6);
+const patrolPuzzle = {
+  columns: 2,
+  rows: 1,
+  rooms: [
+    new Room(0, 0, { east: true }),
+    new Room(1, 0, { west: true })
+  ],
+  obstacles: [patrol.getOccupiedCell(0)]
+};
+const patrolPlayer = new Player(0, 0);
+assert.equal(patrolPlayer.tryMove("east", patrolPuzzle), false);
+patrolPuzzle.obstacles = [patrol.getOccupiedCell(1.6)];
+assert.equal(patrolPlayer.tryMove("east", patrolPuzzle), true);
+
+// Neighbour checks validate mutual openings in every direction.
+const neighbourPairs = [
+  [new Room(0, 1, { north: true }), new Room(0, 0, { south: true })],
+  [new Room(0, 0, { east: true }), new Room(1, 0, { west: true })],
+  [new Room(0, 0, { south: true }), new Room(0, 1, { north: true })],
+  [new Room(1, 0, { west: true }), new Room(0, 0, { east: true })]
+];
+neighbourPairs.forEach(([first, second]) => {
+  assert.equal(areRoomsConnected(first, second), true);
+  second.baseConnections = { north: false, east: false, south: false, west: false };
+  assert.equal(areRoomsConnected(first, second), false);
+});
 
 // Multiple route branches can all reach the exit.
 const multiplePathPuzzle = {

@@ -317,6 +317,16 @@
     }
     if (state !== GAME_STATE.PLAYING) return;
     updateBlockerPositions();
+    if (puzzle.obstacles.some(obstacle =>
+      obstacle.x === player.x && obstacle.y === player.y
+    )) {
+      finishLevel(
+        GAME_STATE.LOST,
+        "Game over — a moving blocker caught you. Restart Level 2 to try again.",
+        '<span class="hint-key">×</span> BLOCKER HIT'
+      );
+      return;
+    }
     updateHud();
     draw();
     scheduleTick();
