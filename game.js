@@ -7,6 +7,10 @@
   const statusText = document.getElementById("statusText");
   const boardHint = document.getElementById("boardHint");
   const restartButton = document.getElementById("restartButton");
+  const timerText = document.getElementById("timerText");
+  const levelButtons = [...document.querySelectorAll(".level-button")];
+  const eyebrow = document.querySelector(".eyebrow");
+  const subtitle = document.querySelector(".subtitle");
   const TAU = Math.PI * 2;
 
   let puzzle = core.createLevel1Puzzle();
@@ -15,17 +19,38 @@
   let state = "playing";
   let renderRotations = new Map();
   let player = null;
+  let elapsed = 0;
+  let secondsLeft = 0;
+  let levelIndex = 1;
+  let blockers = [];
+  let lastFrameTime = performance.now();
   let dpr = 1;
 
-  function resetPuzzle() {
-    puzzle = core.createLevel1Puzzle();
+  function loadLevel(index) {
+    levelIndex = index;
+    puzzle = index === 1 ? core.createLevel1Puzzle() : core.createLevel2Puzzle();
     moves = 0;
+    elapsed = 0;
+    secondsLeft = puzzle.timeLimit || 0;
     state = "playing";
     renderRotations = new Map(puzzle.rooms.map((room, index) => [index, room.rotation]));
     player = new core.Player(puzzle.entrance.x, puzzle.entrance.y);
-    statusText.textContent = "Training level — no timer.";
+    blockers = index === 2 ? [
+      new core.MovingBlocker([{ x: 1, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 1, y: 3 }], 1.6),
+      new core.MovingBlocker([{ x: 0, y: 1 }, { x: 2, y: 1 }, { x: 4, y: 1 }], 1.2)
+    ] : [];
+    puzzle.obstacles = [];
+    levelButtons.forEach(button => button.classList.toggle("active", Number(button.dataset.level) === index));
+    eyebrow.innerHTML = `<span class="eyebrow-line"></span> LEVEL ${index} / ${index === 1 ? "TRAINING" : "GAUNTLET"}`;
+    subtitle.textContent = puzzle.instructions;
+    statusText.textContent = index === 1 ? "Training level — no timer." : "Avoid blockers and reach the exit.";
+    timerText.textContent = secondsLeft ? `${Math.ceil(secondsLeft)}s` : "";
     boardHint.innerHTML = '<span class="hint-key">↻</span> CLICK A ROOM TO ROTATE';
     draw();
+  }
+
+  function resetPuzzle() {
+    loadLevel(levelIndex);
   }
 
   function animateRoomRotation(index) {
@@ -163,6 +188,63 @@
     ctx.restore();
   }
 
+  function drawBlockers(geometry) {
+    blockers.forEach(blocker => {
+      const position = blocker.getOccupiedCell(elapsed);
+      if (!position) return;
+      if (position.x < 0 || position.x >= puzzle.columns ||
+        position.y < 0 || position.y >= puzzle.rows) return;
+      const left = geometry.pad + position.x * (geometry.size + geometry.gap);
+      const top = geometry.padY + position.y * (geometry.size + geometry.gap);
+      const cx = left + geometry.size / 2;
+      const cy = top + geometry.size / 2;
+      const radius = geometry.size * 0.24;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, TAU);
+      ctx.fillStyle = "#ffb56b";
+      ctx.fill();
+      ctx.strokeStyle = "#40291d";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#40291d";
+      ctx.font = `700 ${Math.max(9, radius * 0.72)}px "DM Mono", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("!", cx, cy);
+      ctx.restore();
+    });
+  }
+
+  function updateBlockerPositions() {
+    puzzle.obstacles = blockers.map(blocker => blocker.getOccupiedCell(elapsed)).filter(Boolean);
+  }
+
+  function tick(now) {
+    if (state !== "playing") {
+      draw();
+      requestAnimationFrame(tick);
+      return;
+    }
+    const delta = Math.min((now - lastFrameTime) / 1000, 0.1);
+    lastFrameTime = now;
+    elapsed += delta;
+    if (levelIndex === 2) {
+      secondsLeft = Math.max(0, secondsLeft - delta);
+      timerText.textContent = `${Math.ceil(secondsLeft)}s`;
+      timerText.style.color = secondsLeft <= 15 ? "#ff8c79" : "";
+      if (secondsLeft <= 0) {
+        state = "lost";
+        timerText.textContent = "0s";
+        statusText.textContent = "Time ran out — restart Level 2.";
+        boardHint.innerHTML = '<span class="hint-key">↻</span> RESTART TO TRY AGAIN';
+      }
+    }
+    updateBlockerPositions();
+    draw();
+    requestAnimationFrame(tick);
+  }
+
   function draw() {
     const { width, height } = getCanvasSize();
     if (!width || !height) return;
@@ -191,6 +273,7 @@
     drawPort(puzzle.rooms[entranceIndex], "IN", "left", "#78f0c1", geometry);
     drawPort(puzzle.rooms[exitIndex], "OUT", "right", "#ffb56b", geometry);
     drawPlayer(geometry);
+    drawBlockers(geometry);
 
     if (state === "won") {
       ctx.fillStyle = "rgba(8, 13, 19, .74)";
@@ -259,13 +342,25 @@
 
     event.preventDefault();
     if (state !== "playing" || !player) return;
+    updateBlockerPositions();
+    if (puzzle.obstacles.some(obstacle =>
+      obstacle.x === player.x && obstacle.y === player.y
+    )) {
+      statusText.textContent = "The blocker caught you.";
+      state = "lost";
+      boardHint.innerHTML = '<span class="hint-key">×</span> BLOCKER HIT';
+      draw();
+      return;
+    }
 
     if (player.tryMove(direction, puzzle)) {
       statusText.textContent = "Player moved.";
       if (core.isLevelComplete(puzzle, player)) {
         state = "won";
-        statusText.textContent = "Level 1 complete — Level 2 unlocked.";
-        boardHint.innerHTML = '<span class="hint-key">✓</span> LEVEL 1 COMPLETE';
+        statusText.textContent = levelIndex === 1
+          ? "Level 1 complete — Level 2 unlocked."
+          : "Level 2 complete — the gauntlet is cleared.";
+        boardHint.innerHTML = '<span class="hint-key">✓</span> LEVEL COMPLETE';
       }
       draw();
     } else {
@@ -273,7 +368,11 @@
     }
   });
   restartButton.addEventListener("click", resetPuzzle);
+  levelButtons.forEach(button => {
+    button.addEventListener("click", () => loadLevel(Number(button.dataset.level)));
+  });
   window.addEventListener("resize", draw);
 
-  resetPuzzle();
+  loadLevel(1);
+  requestAnimationFrame(tick);
 })();

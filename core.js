@@ -159,6 +159,79 @@
     };
   }
 
+  function createLevel2Puzzle() {
+    const columns = 5;
+    const rows = 4;
+    const path = [[0, 2], [1, 2], [1, 1], [2, 1], [3, 1], [3, 0], [4, 0]];
+    const roomData = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < columns; x++) {
+        roomData.push({
+          x,
+          y,
+          baseConnections: y === 0 || y === rows - 1
+            ? ["east", "west"]
+            : ["east", "west", "north", "south"]
+        });
+      }
+    }
+
+    const rooms = roomData.map(room => {
+      const pathIndex = path.findIndex(([x, y]) => x === room.x && y === room.y);
+      if (pathIndex < 0) return new Room(room.x, room.y, room.baseConnections);
+      let baseConnections = getTargetConnections(path, pathIndex);
+      const scrambleTurns = (pathIndex % 3) + 1;
+      for (let turn = 0; turn < scrambleTurns; turn++) {
+        baseConnections = rotateConnectionsClockwise(baseConnections);
+      }
+      return new Room(room.x, room.y, baseConnections);
+    });
+
+    return {
+      level: 2,
+      title: "Level 2: The Gauntlet",
+      instructions: "Avoid moving blockers. Rotate rooms and reach the exit before time runs out.",
+      timeLimit: 75,
+      nextLevel: null,
+      columns,
+      rows,
+      rooms,
+      entrance: { x: 0, y: 2 },
+      exit: { x: 4, y: 0 },
+      path,
+      obstacles: []
+    };
+  }
+
+  class MovingBlocker {
+    constructor(patrol, interval = 2) {
+      this.patrol = patrol;
+      this.interval = interval;
+      this.phase = 0;
+    }
+
+    getPosition(elapsedSeconds) {
+      if (this.patrol.length === 0) return null;
+      if (this.patrol.length === 1) return { ...this.patrol[0] };
+      const total = this.interval * this.patrol.length;
+      const cycle = ((elapsedSeconds % total) + total) % total;
+      const segment = Math.floor(cycle / this.interval) % this.patrol.length;
+      const progress = (cycle % this.interval) / this.interval;
+      const from = this.patrol[segment];
+      const to = this.patrol[(segment + 1) % this.patrol.length];
+      return {
+        x: from.x + (to.x - from.x) * progress,
+        y: from.y + (to.y - from.y) * progress
+      };
+    }
+
+    getOccupiedCell(elapsedSeconds) {
+      const position = this.getPosition(elapsedSeconds);
+      if (!position) return null;
+      return { x: Math.round(position.x), y: Math.round(position.y) };
+    }
+  }
+
   function findConnectedPath(puzzle) {
     const { columns, rows, rooms, entrance, exit } = puzzle;
     if (!Number.isInteger(columns) || !Number.isInteger(rows) ||
@@ -316,6 +389,8 @@
     Player,
     createPuzzle,
     createLevel1Puzzle,
+    createLevel2Puzzle,
+    MovingBlocker,
     rotateConnectionsClockwise,
     areRoomsConnected,
     findConnectedPath,

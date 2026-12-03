@@ -24,7 +24,13 @@
             <h1>Find your <span>way through.</span></h1>
             <p class="subtitle">Click rooms to rotate them. Use Arrow Keys or WASD to move through open doors.</p>
           </div>
-          <button class="restart-button" id="restartButton" aria-label="Restart puzzle"><span aria-hidden="true">↻</span> RESTART</button>
+          <div class="level-controls">
+            <div class="level-picker" aria-label="Choose level">
+              <button class="level-button active" data-level="1">01 <span>TRAINING</span></button>
+              <button class="level-button" data-level="2">02 <span>GAUNTLET</span></button>
+            </div>
+            <button class="restart-button" id="restartButton" aria-label="Restart puzzle"><span aria-hidden="true">↻</span> RESTART</button>
+          </div>
         </div>
 
         <div class="board-wrap">
@@ -35,6 +41,7 @@
         <footer class="game-foot">
           <div class="legend"><span class="legend-entry"><i class="legend-door"></i> ENTRANCE</span><span class="legend-entry"><i class="legend-exit"></i> EXIT</span></div>
           <span id="statusText">Training level — no timer.</span>
+          <span id="timerText" aria-live="polite"></span>
         </footer>
       </section>
 
