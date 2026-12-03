@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1018">
+    <title>Rotating Rooms</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Rotating Rooms home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span>ROTATING<span class="brand-light"> ROOMS</span></span>
+        </a>
+        <span class="top-tag"><span class="live-dot"></span> PUZZLE SERIES <b>0016</b></span>
+      </header>
+
+      <section class="game-card" aria-label="Rotating Rooms puzzle game">
+        <div class="game-head">
+          <div>
+            <div class="eyebrow"><span class="eyebrow-line"></span> SPATIAL REASONING / 02 LEVELS</div>
+            <h1>Find your <span>way through.</span></h1>
+            <p class="subtitle">Rotate rooms. Connect the entrance to the exit.</p>
+          </div>
+          <div class="level-picker" aria-label="Choose level">
+            <button class="level-button active" data-level="0">01 <span>WARM UP</span></button>
+            <button class="level-button" data-level="1">02 <span>THE GAUNTLET</span></button>
+          </div>
+        </div>
+
+        <div class="stats-bar">
+          <div class="stat"><span class="stat-label">LEVEL</span><strong id="levelLabel">01 <small>/ 02</small></strong></div>
+          <div class="stat"><span class="stat-label">ROTATIONS</span><strong id="movesLabel">00</strong></div>
+          <div class="stat"><span class="stat-label">BEST</span><strong id="bestLabel">—</strong></div>
+          <div class="stat timer-stat"><span class="stat-label">TIME</span><strong id="timerLabel">∞</strong></div>
+          <button class="restart-button" id="restartButton" aria-label="Restart level"><span aria-hidden="true">↻</span> RESTART</button>
+        </div>
+
+        <div class="board-wrap">
+          <canvas id="gameCanvas" aria-label="Puzzle board. Click a room to rotate it clockwise." tabindex="0"></canvas>
+          <div class="board-hint" id="boardHint"><span class="hint-key">↻</span> CLICK A ROOM TO ROTATE</div>
+        </div>
+
+        <footer class="game-foot">
+          <div class="legend"><span class="legend-entry"><i class="legend-door"></i> ENTRANCE</span><span class="legend-entry"><i class="legend-exit"></i> EXIT</span></div>
+          <span id="statusText">No rush. Find the route.</span>
+        </footer>
+      </section>
+
+      <footer class="site-foot"><span>ROOMS ARE CONNECTED WHEN THEIR DOORS ALIGN</span><span>DESIGNED TO MAKE YOU THINK <b>↗</b></span></footer>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
