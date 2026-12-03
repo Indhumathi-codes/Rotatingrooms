@@ -7,7 +7,14 @@
   const statusText = document.getElementById("statusText");
   const boardHint = document.getElementById("boardHint");
   const restartButton = document.getElementById("restartButton");
+  const moveButtons = [...document.querySelectorAll(".move-button")];
   const nextLevelButton = document.getElementById("nextLevelButton");
+  const levelCompletionOverlay = document.getElementById("levelCompletionOverlay");
+  const completionNextLevelButton = document.getElementById("completionNextLevelButton");
+  const completionPlayAgainButton = document.getElementById("completionPlayAgainButton");
+  const completionMenuButton = document.getElementById("completionMenuButton");
+  const completionScoreText = document.getElementById("completionScoreText");
+  const completionTimeText = document.getElementById("completionTimeText");
   const mainMenu = document.getElementById("mainMenu");
   const instructionsScreen = document.getElementById("instructionsScreen");
   const gameScreen = document.getElementById("gameScreen");
@@ -65,6 +72,7 @@
   let wallFeedback = null;
   let exitEffect = null;
   let blockerHitEffect = null;
+  let completionDismissPending = false;
   let dpr = 1;
 
   function createDefaultProgress() {
@@ -348,9 +356,42 @@
         : "Final victory — you cleared the gauntlet!",
       '<span class="hint-key">✓</span> LEVEL COMPLETE'
     );
+    if (levelIndex === 1) showLevelCompletion();
+  }
+
+  function showLevelCompletion() {
+    if (levelIndex !== 1 || state !== GAME_STATE.WON || !levelCompletionOverlay.hidden) return;
+
+    completionScoreText.textContent = score.toLocaleString();
+    completionTimeText.textContent = formatCompletionTime(elapsed);
+    nextLevelButton.hidden = true;
+    levelCompletionOverlay.hidden = false;
+    levelCompletionOverlay.setAttribute("aria-hidden", "false");
+    levelCompletionOverlay.classList.add("is-opening");
+    requestAnimationFrame(() => {
+      if (levelCompletionOverlay.hidden) return;
+      levelCompletionOverlay.classList.remove("is-opening");
+      levelCompletionOverlay.classList.add("is-visible");
+      completionNextLevelButton.focus();
+    });
+  }
+
+  function dismissLevelCompletion(action) {
+    if (levelCompletionOverlay.hidden || completionDismissPending) return;
+    completionDismissPending = true;
+    levelCompletionOverlay.classList.remove("is-visible");
+    levelCompletionOverlay.classList.add("is-closing");
+    window.setTimeout(() => {
+      levelCompletionOverlay.hidden = true;
+      levelCompletionOverlay.setAttribute("aria-hidden", "true");
+      levelCompletionOverlay.classList.remove("is-closing");
+      completionDismissPending = false;
+      action();
+    }, 220);
   }
 
   function resetPuzzle() {
+    if (!levelCompletionOverlay.hidden) return;
     loadLevel(levelIndex);
   }
 
@@ -890,8 +931,12 @@
     moves++;
 
     if (core.isPuzzleSolved(puzzle)) {
-      statusText.textContent = "A clear route. Nicely done.";
-      boardHint.innerHTML = '<span class="hint-key">✓</span> ROUTE COMPLETE';
+      statusText.textContent = levelIndex === 1
+        ? "Route ready! Press Right Arrow twice to reach the exit."
+        : "Path connected! Guide the player to the exit.";
+      boardHint.innerHTML = levelIndex === 1
+        ? '<span class="hint-key">✓</span> ROUTE READY · RIGHT ARROW ×2'
+        : '<span class="hint-key">✓</span> MOVE PLAYER TO EXIT';
     } else {
       statusText.textContent = "Keep rotating. Align the neighbouring doors.";
     }
@@ -899,35 +944,7 @@
     draw(selectedRoomAt);
   }
 
-  canvas.addEventListener("click", event => {
-    const rect = canvas.getBoundingClientRect();
-    rotateRoomAt(event.clientX - rect.left, event.clientY - rect.top);
-  });
-  canvas.addEventListener("keydown", event => {
-    if (event.key.toLowerCase() === "r") resetPuzzle();
-  });
-  window.addEventListener("keydown", event => {
-    if (screenMode !== "game") return;
-    if (event.key.toLowerCase() === "r") {
-      resetPuzzle();
-      return;
-    }
-
-    const key = event.key.toLowerCase();
-    const directions = {
-      arrowup: "north",
-      w: "north",
-      arrowright: "east",
-      d: "east",
-      arrowdown: "south",
-      s: "south",
-      arrowleft: "west",
-      a: "west"
-    };
-    const direction = directions[key];
-    if (!direction) return;
-
-    event.preventDefault();
+  function movePlayer(direction) {
     if (state !== GAME_STATE.PLAYING || !player) return;
     updateBlockerPositions();
     if (puzzle.obstacles.some(obstacle =>
@@ -951,9 +968,12 @@
         visitedRooms.add(visitedIndex);
         score += 100;
       }
-      statusText.textContent = "Player moved.";
       if (core.isLevelComplete(puzzle, player)) {
         completeLevel();
+      } else if (levelIndex === 1 && core.isPuzzleSolved(puzzle)) {
+        statusText.textContent = "Good! Press Right Arrow once more to exit.";
+      } else {
+        statusText.textContent = "Player moved.";
       }
       updateHud();
       draw(now);
@@ -968,21 +988,107 @@
       updateHud();
       draw(now);
     }
+  }
+
+  canvas.addEventListener("click", event => {
+    const rect = canvas.getBoundingClientRect();
+    rotateRoomAt(event.clientX - rect.left, event.clientY - rect.top);
   });
-  restartButton.addEventListener("click", resetPuzzle);
+  canvas.addEventListener("keydown", event => {
+    if (!levelCompletionOverlay.hidden) return;
+    if (event.key.toLowerCase() === "r") resetPuzzle();
+  });
+  window.addEventListener("keydown", event => {
+    if (screenMode !== "game") return;
+    if (!levelCompletionOverlay.hidden) {
+      const completionActions = [
+        completionNextLevelButton,
+        completionPlayAgainButton,
+        completionMenuButton
+      ];
+      const focusedActionIndex = completionActions.indexOf(document.activeElement);
+      if (event.key === "Tab" && focusedActionIndex === -1) {
+        event.preventDefault();
+        completionActions[event.shiftKey ? completionActions.length - 1 : 0].focus();
+      } else if (event.key === "Tab" && event.shiftKey && focusedActionIndex === 0) {
+        event.preventDefault();
+        completionActions[completionActions.length - 1].focus();
+      } else if (event.key === "Tab" && !event.shiftKey &&
+        focusedActionIndex === completionActions.length - 1) {
+        event.preventDefault();
+        completionActions[0].focus();
+      }
+      return;
+    }
+    if (event.key.toLowerCase() === "r") {
+      resetPuzzle();
+      return;
+    }
+
+    const key = event.key.toLowerCase();
+    const directions = {
+      arrowup: "north",
+      w: "north",
+      arrowright: "east",
+      d: "east",
+      arrowdown: "south",
+      s: "south",
+      arrowleft: "west",
+      a: "west"
+    };
+    const direction = directions[key];
+    if (!direction) return;
+
+    event.preventDefault();
+    movePlayer(direction);
+  });
+  moveButtons.forEach(button => {
+    button.addEventListener("click", () => movePlayer(button.dataset.direction));
+  });
+  restartButton.addEventListener("click", () => {
+    if (!levelCompletionOverlay.hidden) return;
+    resetPuzzle();
+  });
   resetProgressButton.addEventListener("click", resetSavedProgress);
-  nextLevelButton.addEventListener("click", () => loadLevel(2));
+  nextLevelButton.addEventListener("click", () => {
+    if (levelCompletionOverlay.hidden) loadLevel(2);
+  });
+  completionNextLevelButton.addEventListener("click", () =>
+    dismissLevelCompletion(() => {
+      loadLevel(2);
+      canvas.focus();
+    })
+  );
+  completionPlayAgainButton.addEventListener("click", () =>
+    dismissLevelCompletion(() => {
+      loadLevel(1);
+      canvas.focus();
+    })
+  );
+  completionMenuButton.addEventListener("click", () =>
+    dismissLevelCompletion(() => {
+      showScreen("menu");
+      loadLevel(1);
+      playGameButton.focus();
+    })
+  );
   playGameButton.addEventListener("click", () => showScreen("game"));
   instructionsButton.addEventListener("click", () => showScreen("instructions"));
   instructionsBackButton.addEventListener("click", () => showScreen("menu"));
   instructionsPlayButton.addEventListener("click", () => showScreen("game"));
-  gameBackButton.addEventListener("click", returnToMenu);
+  gameBackButton.addEventListener("click", () => {
+    if (!levelCompletionOverlay.hidden) return;
+    returnToMenu();
+  });
   brand.addEventListener("click", event => {
     event.preventDefault();
+    if (!levelCompletionOverlay.hidden) return;
     returnToMenu();
   });
   levelButtons.forEach(button => {
-    button.addEventListener("click", () => loadLevel(Number(button.dataset.level)));
+    button.addEventListener("click", () => {
+      if (levelCompletionOverlay.hidden) loadLevel(Number(button.dataset.level));
+    });
   });
   window.addEventListener("resize", draw);
 

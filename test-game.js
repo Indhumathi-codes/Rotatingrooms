@@ -49,6 +49,10 @@ class MockElement {
     this.listeners.get(type).push(handler);
   }
 
+  setAttribute() {}
+
+  focus() {}
+
   dispatch(type, event = {}) {
     const dispatchedEvent = {
       target: this,
@@ -76,6 +80,7 @@ function createGame(initialStorage = {}) {
   let nextFrameId = 0;
   let confirmResult = true;
   let confirmCount = 0;
+  const timeoutCallbacks = [];
   const frames = new Map();
   const storedValues = new Map(Object.entries(initialStorage));
   const elements = new Map();
@@ -84,6 +89,8 @@ function createGame(initialStorage = {}) {
 
   [
     "gameCanvas", "statusText", "boardHint", "restartButton", "nextLevelButton",
+    "levelCompletionOverlay", "completionNextLevelButton", "completionPlayAgainButton",
+    "completionMenuButton", "completionScoreText", "completionTimeText",
     "mainMenu", "instructionsScreen", "gameScreen", "playGameButton",
     "instructionsButton", "instructionsBackButton", "instructionsPlayButton",
     "gameBackButton", "resetProgressButton", "highestUnlockedLevelText",
@@ -97,6 +104,9 @@ function createGame(initialStorage = {}) {
   const levelButtons = [1, 2].map(level =>
     new MockElement(`level-${level}`, { level: String(level) })
   );
+  const moveButtons = ["north", "west", "south", "east"].map(direction =>
+    new MockElement(`move-${direction}`, { direction })
+  );
   const gameScreen = elements.get("gameScreen");
   gameScreen.querySelector = selector => {
     assert.equal(selector, ".eyebrow");
@@ -107,8 +117,10 @@ function createGame(initialStorage = {}) {
   gameScreen.hidden = true;
   elements.get("nextLevelButton").hidden = true;
   elements.get("timerStat").hidden = true;
+  elements.get("levelCompletionOverlay").hidden = true;
 
   const document = {
+    activeElement: null,
     getElementById: id => elements.get(id),
     querySelector: selector => {
       if (selector === ".brand") return elements.get("brand");
@@ -116,8 +128,9 @@ function createGame(initialStorage = {}) {
       throw new Error(`Unexpected selector: ${selector}`);
     },
     querySelectorAll: selector => {
-      assert.equal(selector, ".level-button");
-      return levelButtons;
+      if (selector === ".level-button") return levelButtons;
+      if (selector === ".move-button") return moveButtons;
+      throw new Error(`Unexpected selector: ${selector}`);
     }
   };
 
@@ -132,6 +145,10 @@ function createGame(initialStorage = {}) {
     confirm: () => {
       confirmCount += 1;
       return confirmResult;
+    },
+    setTimeout(callback) {
+      timeoutCallbacks.push(callback);
+      return timeoutCallbacks.length;
     },
     addEventListener(type, handler) {
       if (!windowListeners.has(type)) windowListeners.set(type, []);
@@ -176,13 +193,30 @@ function createGame(initialStorage = {}) {
   return {
     elements,
     levelButtons,
+    moveButtons,
     getStoredValue: key => storedValues.has(key) ? storedValues.get(key) : null,
     getPendingFrameCount: () => frames.size,
     advanceTime,
+    runPendingTimers: () => timeoutCallbacks.splice(0).forEach(callback => callback()),
     pressKey,
     getConfirmCount: () => confirmCount,
     setConfirmResult: result => { confirmResult = result; }
   };
+}
+
+function completeTrainingLevel(game) {
+  game.elements.get("playGameButton").click();
+  const board = game.elements.get("gameCanvas");
+  const bounds = board.getBoundingClientRect();
+  for (const fraction of [0.17, 0.5, 0.83]) {
+    board.dispatch("click", {
+      clientX: bounds.width * fraction,
+      clientY: bounds.height / 2
+    });
+  }
+  game.advanceTime(200);
+  game.pressKey("ArrowRight");
+  game.pressKey("ArrowRight");
 }
 
 // Missing and malformed storage both start safely with empty progress.
@@ -281,13 +315,19 @@ for (const fraction of [0.17, 0.5, 0.83]) {
 freshGame.advanceTime(200);
 assert.equal(freshGame.elements.get("rotationsText").textContent, "3");
 assert.equal(freshGame.getStoredValue(STORAGE_KEY), null);
+assert.match(freshGame.elements.get("statusText").textContent, /Press Right Arrow twice to reach the exit/);
+assert.match(freshGame.elements.get("boardHint").innerHTML, /RIGHT ARROW ×2/);
 
-freshGame.pressKey("ArrowRight");
+freshGame.moveButtons[3].click();
 assert.equal(freshGame.elements.get("scoreText").textContent, "100");
+assert.match(freshGame.elements.get("statusText").textContent, /Press Right Arrow once more to exit/);
 assert.equal(freshGame.getStoredValue(STORAGE_KEY), null);
 freshGame.pressKey("ArrowRight");
 assert.match(freshGame.elements.get("statusText").textContent, /Level 1 complete/);
-assert.equal(freshGame.elements.get("nextLevelButton").hidden, false);
+assert.equal(freshGame.elements.get("nextLevelButton").hidden, true);
+assert.equal(freshGame.elements.get("levelCompletionOverlay").hidden, false);
+assert.equal(freshGame.elements.get("completionScoreText").textContent, "625");
+assert.match(freshGame.elements.get("completionTimeText").textContent, /^\d+:\d{2}$/);
 
 const levelOneProgress = JSON.parse(freshGame.getStoredValue(STORAGE_KEY));
 assert.equal(levelOneProgress.highestUnlockedLevel, 2);
@@ -298,11 +338,53 @@ assert.equal(levelOneProgress.bestCompletionTimes[2], null);
 assert.equal(freshGame.elements.get("bestScoreText").textContent, "625");
 assert.equal(freshGame.elements.get("highestUnlockedLevelText").textContent, "LEVEL 2");
 
+freshGame.pressKey("ArrowLeft");
+clickTrainingRoom(0.5);
+freshGame.pressKey("r");
+assert.equal(freshGame.elements.get("scoreText").textContent, "625");
+assert.equal(freshGame.elements.get("rotationsText").textContent, "3");
+assert.equal(freshGame.elements.get("levelCompletionOverlay").hidden, false);
+assert.deepEqual(JSON.parse(freshGame.getStoredValue(STORAGE_KEY)), levelOneProgress);
+
+const playAgainGame = createGame();
+completeTrainingLevel(playAgainGame);
+const playAgainProgress = JSON.parse(playAgainGame.getStoredValue(STORAGE_KEY));
+assert.equal(playAgainGame.elements.get("levelCompletionOverlay").hidden, false);
+playAgainGame.elements.get("completionPlayAgainButton").click();
+playAgainGame.runPendingTimers();
+assert.equal(playAgainGame.elements.get("levelCompletionOverlay").hidden, true);
+assert.equal(playAgainGame.elements.get("hudLevel").textContent, "01 / TRAINING");
+assert.equal(playAgainGame.elements.get("rotationsText").textContent, "0");
+assert.equal(playAgainGame.elements.get("timerStat").hidden, true);
+assert.deepEqual(JSON.parse(playAgainGame.getStoredValue(STORAGE_KEY)), playAgainProgress);
+playAgainGame.levelButtons[1].click();
+assert.equal(playAgainGame.elements.get("hudLevel").textContent, "02 / GAUNTLET");
+assert.equal(playAgainGame.elements.get("timerText").textContent, "75s");
+playAgainGame.levelButtons[0].click();
+assert.equal(playAgainGame.elements.get("hudLevel").textContent, "01 / TRAINING");
+
+const completionMenuGame = createGame();
+completeTrainingLevel(completionMenuGame);
+const menuProgress = JSON.parse(completionMenuGame.getStoredValue(STORAGE_KEY));
+completionMenuGame.elements.get("completionMenuButton").click();
+completionMenuGame.runPendingTimers();
+assert.equal(completionMenuGame.elements.get("gameScreen").hidden, true);
+assert.equal(completionMenuGame.elements.get("mainMenu").hidden, false);
+assert.deepEqual(JSON.parse(completionMenuGame.getStoredValue(STORAGE_KEY)), menuProgress);
+completionMenuGame.elements.get("playGameButton").click();
+assert.equal(completionMenuGame.elements.get("gameScreen").hidden, false);
+assert.equal(completionMenuGame.elements.get("hudLevel").textContent, "01 / TRAINING");
+assert.equal(completionMenuGame.elements.get("rotationsText").textContent, "0");
+
 // Leaving Level 2 resets the active attempt while pausing its timer and preserving saved progress.
-freshGame.elements.get("nextLevelButton").click();
+freshGame.elements.get("completionNextLevelButton").click();
+freshGame.runPendingTimers();
+assert.equal(freshGame.elements.get("levelCompletionOverlay").hidden, true);
 assert.equal(freshGame.elements.get("hudLevel").textContent, "02 / GAUNTLET");
 assert.equal(freshGame.elements.get("timerStat").hidden, false);
 assert.equal(freshGame.elements.get("timerText").textContent, "75s");
+assert.equal(freshGame.elements.get("rotationsText").textContent, "0");
+assert.equal(freshGame.elements.get("scoreText").textContent, "0");
 freshGame.advanceTime(1500);
 const timerBeforePause = freshGame.elements.get("timerText").textContent;
 assert.ok(Number.parseInt(timerBeforePause, 10) < 75);

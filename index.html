@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1018">
     <title>Rotating Rooms</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261203-1">
   </head>
   <body>
     <main class="game-shell">
@@ -145,6 +145,17 @@
           </div>
         </section>
 
+        <div class="move-controls" role="group" aria-label="Move player">
+          <span class="move-controls-label">MOVE PLAYER</span>
+          <div class="move-pad">
+            <button class="move-button" data-direction="north" type="button" aria-label="Move up">↑</button>
+            <button class="move-button" data-direction="west" type="button" aria-label="Move left">←</button>
+            <button class="move-button" data-direction="south" type="button" aria-label="Move down">↓</button>
+            <button class="move-button" data-direction="east" type="button" aria-label="Move right">→</button>
+          </div>
+          <span class="move-controls-help">OR USE ARROW KEYS / W A S D</span>
+        </div>
+
         <div class="board-wrap">
           <canvas id="gameCanvas" aria-label="Puzzle board. Click a room to rotate it clockwise." tabindex="0"></canvas>
           <div class="board-hint" id="boardHint"><span class="hint-key">↻</span> CLICK A ROOM TO ROTATE</div>
@@ -154,11 +165,37 @@
           <div class="legend"><span class="legend-entry"><i class="legend-door"></i> ENTRANCE</span><span class="legend-entry"><i class="legend-exit"></i> EXIT</span></div>
           <span>ROOMS CONNECT WHEN THEIR DOORS ALIGN</span>
         </footer>
+
+        <div class="completion-overlay" id="levelCompletionOverlay" hidden aria-hidden="true">
+          <div class="completion-confetti" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <section class="completion-dialog" role="dialog" aria-modal="true"
+            aria-labelledby="completionTitle" aria-describedby="completionMessage" tabindex="-1">
+            <div class="completion-icon" aria-hidden="true">✓</div>
+            <p class="completion-kicker"><span></span> PUZZLE SOLVED</p>
+            <h2 id="completionTitle">LEVEL 1 <span>COMPLETED!</span></h2>
+            <p class="completion-message" id="completionMessage">Amazing! You solved the puzzle!</p>
+            <div class="completion-results">
+              <div><span>FINAL SCORE</span><strong id="completionScoreText">0</strong></div>
+              <div><span>TIME TAKEN</span><strong id="completionTimeText">0:00</strong></div>
+            </div>
+            <div class="completion-actions">
+              <button class="menu-action primary-action completion-primary-button"
+                id="completionNextLevelButton" type="button">PLAY LEVEL 2 <span aria-hidden="true">→</span></button>
+              <div class="completion-secondary-actions">
+                <button class="completion-secondary-button" id="completionPlayAgainButton" type="button">PLAY AGAIN</button>
+                <button class="completion-secondary-button" id="completionMenuButton" type="button">BACK TO MENU</button>
+              </div>
+            </div>
+          </section>
+        </div>
       </section>
 
       <footer class="site-foot"><span>ROOMS ARE CONNECTED WHEN THEIR DOORS ALIGN</span><span>DESIGNED TO MAKE YOU THINK <b>↗</b></span></footer>
     </main>
     <script src="core.js"></script>
-    <script src="game.js"></script>
+    <script src="game.js?v=20261203-1"></script>
   </body>
 </html>
