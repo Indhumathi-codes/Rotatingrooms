@@ -9,7 +9,7 @@
   const restartButton = document.getElementById("restartButton");
   const TAU = Math.PI * 2;
 
-  let puzzle = core.createPuzzle();
+  let puzzle = core.createLevel1Puzzle();
   let moves = 0;
   let boardGeometry = null;
   let state = "playing";
@@ -18,13 +18,12 @@
   let dpr = 1;
 
   function resetPuzzle() {
-    puzzle = core.createPuzzle();
-    puzzle.obstacles = [];
+    puzzle = core.createLevel1Puzzle();
     moves = 0;
     state = "playing";
     renderRotations = new Map(puzzle.rooms.map((room, index) => [index, room.rotation]));
     player = new core.Player(puzzle.entrance.x, puzzle.entrance.y);
-    statusText.textContent = "No rush. Find the route.";
+    statusText.textContent = "Training level — no timer.";
     boardHint.innerHTML = '<span class="hint-key">↻</span> CLICK A ROOM TO ROTATE';
     draw();
   }
@@ -199,10 +198,10 @@
       ctx.textAlign = "center";
       ctx.fillStyle = "#78f0c1";
       ctx.font = '600 23px "Space Grotesk", sans-serif';
-      ctx.fillText("ROUTE CONNECTED", width / 2, height / 2 - 7);
+      ctx.fillText("LEVEL 1 COMPLETE", width / 2, height / 2 - 7);
       ctx.fillStyle = "#c0cbcf";
       ctx.font = '11px "DM Sans", sans-serif';
-      ctx.fillText(`${moves} rotations · press restart to play again`, width / 2, height / 2 + 17);
+      ctx.fillText(`${moves} rotations · Level 2 unlocked`, width / 2, height / 2 + 17);
     }
   }
 
@@ -265,8 +264,8 @@
       statusText.textContent = "Player moved.";
       if (core.isLevelComplete(puzzle, player)) {
         state = "won";
-        statusText.textContent = "You reached the exit.";
-        boardHint.innerHTML = '<span class="hint-key">✓</span> EXIT REACHED';
+        statusText.textContent = "Level 1 complete — Level 2 unlocked.";
+        boardHint.innerHTML = '<span class="hint-key">✓</span> LEVEL 1 COMPLETE';
       }
       draw();
     } else {

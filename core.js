@@ -135,6 +135,30 @@
     return { columns, rows, rooms, entrance, exit, path };
   }
 
+  function createLevel1Puzzle() {
+    const columns = 3;
+    const rows = 1;
+    const path = [[0, 0], [1, 0], [2, 0]];
+    const rooms = [
+      new Room(0, 0, ["east", "west"], 1),
+      new Room(1, 0, ["east", "west"], 1),
+      new Room(2, 0, ["east", "west"], 1)
+    ];
+    return {
+      level: 1,
+      title: "Level 1: Training",
+      instructions: "Click a room to rotate it clockwise. Use Arrow Keys or WASD to move through open doors.",
+      nextLevel: "Level 2",
+      columns,
+      rows,
+      rooms,
+      entrance: { x: 0, y: 0 },
+      exit: { x: 2, y: 0 },
+      path,
+      obstacles: []
+    };
+  }
+
   function findConnectedPath(puzzle) {
     const { columns, rows, rooms, entrance, exit } = puzzle;
     if (!Number.isInteger(columns) || !Number.isInteger(rows) ||
@@ -291,6 +315,7 @@
     Room,
     Player,
     createPuzzle,
+    createLevel1Puzzle,
     rotateConnectionsClockwise,
     areRoomsConnected,
     findConnectedPath,

@@ -5,12 +5,26 @@ const {
   Room,
   Player,
   createPuzzle,
+  createLevel1Puzzle,
   areRoomsConnected,
   isPlayerAtExit,
   isLevelComplete,
   isPuzzleSolved,
   findConnectedPath
 } = core;
+
+// Level 1 is an unsolved, untimed 3-room training layout.
+const level1 = createLevel1Puzzle();
+assert.equal(level1.level, 1);
+assert.equal(level1.columns, 3);
+assert.equal(level1.rows, 1);
+assert.equal(isPuzzleSolved(level1), false);
+for (let roomIndex = 0; roomIndex < level1.rooms.length; roomIndex++) {
+  level1.rooms[roomIndex].rotateClockwise();
+  level1.rooms[roomIndex].rotateClockwise();
+  level1.rooms[roomIndex].rotateClockwise();
+}
+assert.equal(isPuzzleSolved(level1), true);
 
 // One clockwise turn moves every named connection one position clockwise.
 const room = new Room(0, 0, { north: true, east: false, south: false, west: false });
