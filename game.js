@@ -358,20 +358,27 @@
         : "Final victory — you cleared the gauntlet!",
       '<span class="hint-key">✓</span> LEVEL COMPLETE'
     );
-    if (levelIndex === 1) showLevel1Completion();
+    showLevelCompletion();
   }
 
-  function showLevel1Completion() {
+  function showLevelCompletion() {
     if (!levelCompletionOverlay) {
-      console.error("Level 1 completion overlay #levelCompletionOverlay was not found.");
+      console.error("Level completion overlay #levelCompletionOverlay was not found.");
       return;
     }
-    if (levelIndex !== 1 || state !== GAME_STATE.WON || !levelCompletionOverlay.hidden) return;
+    if (state !== GAME_STATE.WON || !levelCompletionOverlay.hidden) return;
 
-    completionTitle.textContent = "LEVEL 1 COMPLETED!";
-    completionMessage.textContent = "Amazing! You solved the puzzle!";
+    completionTitle.textContent = `LEVEL ${levelIndex} COMPLETED!`;
+    completionMessage.textContent = levelIndex === 1
+      ? "Amazing! You solved the puzzle!"
+      : "Amazing! You cleared the gauntlet!";
     completionScoreText.textContent = score.toLocaleString();
     completionTimeText.textContent = formatCompletionTime(elapsed);
+    completionNextLevelButton.hidden = false;
+    completionNextLevelButton.innerHTML = levelIndex === 1
+      ? 'PLAY LEVEL 2 <span aria-hidden="true">→</span>'
+      : "PLAY AGAIN";
+    completionPlayAgainButton.hidden = levelIndex === 2;
     nextLevelButton.hidden = true;
     levelCompletionOverlay.hidden = false;
     levelCompletionOverlay.setAttribute("aria-hidden", "false");
@@ -1063,7 +1070,7 @@
   });
   completionNextLevelButton.addEventListener("click", () =>
     dismissLevelCompletion(() => {
-      loadLevel(2);
+      loadLevel(levelIndex === 1 ? 2 : levelIndex);
       canvas.focus();
     })
   );

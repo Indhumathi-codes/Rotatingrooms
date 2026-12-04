@@ -75,7 +75,7 @@ class MockElement {
   }
 }
 
-function createGame(initialStorage = {}) {
+function createGame(initialStorage = {}, gameCore = core) {
   let now = 0;
   let nextFrameId = 0;
   let confirmResult = true;
@@ -137,7 +137,7 @@ function createGame(initialStorage = {}) {
 
   const window = {
     devicePixelRatio: 1,
-    RotatingRoomsCore: core,
+    RotatingRoomsCore: gameCore,
     localStorage: {
       getItem: key => storedValues.has(key) ? storedValues.get(key) : null,
       setItem: (key, value) => storedValues.set(key, String(value)),
@@ -360,11 +360,59 @@ assert.equal(playAgainGame.elements.get("hudLevel").textContent, "01 / TRAINING"
 assert.equal(playAgainGame.elements.get("rotationsText").textContent, "0");
 assert.equal(playAgainGame.elements.get("timerStat").hidden, true);
 assert.deepEqual(JSON.parse(playAgainGame.getStoredValue(STORAGE_KEY)), playAgainProgress);
+completeTrainingLevel(playAgainGame);
+assert.equal(playAgainGame.elements.get("levelCompletionOverlay").hidden, false);
+assert.equal(playAgainGame.elements.get("completionTitle").textContent, "LEVEL 1 COMPLETED!");
+playAgainGame.elements.get("completionNextLevelButton").click();
+playAgainGame.runPendingTimers();
 playAgainGame.levelButtons[1].click();
 assert.equal(playAgainGame.elements.get("hudLevel").textContent, "02 / GAUNTLET");
 assert.equal(playAgainGame.elements.get("timerText").textContent, "75s");
 playAgainGame.levelButtons[0].click();
 assert.equal(playAgainGame.elements.get("hudLevel").textContent, "01 / TRAINING");
+
+const refreshedGame = createGame({ [STORAGE_KEY]: playAgainGame.getStoredValue(STORAGE_KEY) });
+completeTrainingLevel(refreshedGame);
+assert.equal(refreshedGame.elements.get("levelCompletionOverlay").hidden, false);
+assert.equal(refreshedGame.elements.get("completionTitle").textContent, "LEVEL 1 COMPLETED!");
+
+const levelTwoCore = {
+  ...core,
+  createLevel2Puzzle() {
+    return {
+      columns: 2,
+      rows: 1,
+      rooms: [
+        new core.Room(0, 0, ["east", "west"]),
+        new core.Room(1, 0, ["east", "west"])
+      ],
+      entrance: { x: 0, y: 0 },
+      exit: { x: 1, y: 0 },
+      path: [[0, 0], [1, 0]],
+      obstacles: [],
+      timeLimit: 75,
+      instructions: "Test level."
+    };
+  }
+};
+const levelTwoCompletionGame = createGame({}, levelTwoCore);
+levelTwoCompletionGame.elements.get("playGameButton").click();
+levelTwoCompletionGame.levelButtons[1].click();
+levelTwoCompletionGame.pressKey("ArrowRight");
+assert.equal(levelTwoCompletionGame.elements.get("levelCompletionOverlay").hidden, false);
+assert.equal(levelTwoCompletionGame.elements.get("completionTitle").textContent, "LEVEL 2 COMPLETED!");
+assert.equal(levelTwoCompletionGame.elements.get("completionNextLevelButton").hidden, false);
+assert.equal(levelTwoCompletionGame.elements.get("completionPlayAgainButton").hidden, true);
+assert.equal(levelTwoCompletionGame.elements.get("completionNextLevelButton").innerHTML, "PLAY AGAIN");
+const levelTwoCompletionScore = levelTwoCompletionGame.elements.get("scoreText").textContent;
+levelTwoCompletionGame.moveButtons[1].click();
+assert.equal(levelTwoCompletionGame.elements.get("scoreText").textContent, levelTwoCompletionScore);
+levelTwoCompletionGame.elements.get("completionNextLevelButton").click();
+levelTwoCompletionGame.runPendingTimers();
+assert.equal(levelTwoCompletionGame.elements.get("levelCompletionOverlay").hidden, true);
+assert.equal(levelTwoCompletionGame.elements.get("hudLevel").textContent, "02 / GAUNTLET");
+levelTwoCompletionGame.pressKey("ArrowRight");
+assert.equal(levelTwoCompletionGame.elements.get("levelCompletionOverlay").hidden, false);
 
 const completionMenuGame = createGame();
 completeTrainingLevel(completionMenuGame);

@@ -16,7 +16,7 @@ Rotating Rooms is a browser-based puzzle game built with HTML5 Canvas and vanill
 - **Level 1 — Training:** a 3-room tutorial with no countdown.
 - **Level 2 — Gauntlet:** a larger 5×4 puzzle with moving blockers and a 75-second countdown.
 - The HUD tracks score, room rotations, current status, and the Level 2 timer.
-- Completing Level 1 opens a celebration with the final score and time, plus options to play Level 2, replay Level 1, or return to the menu.
+- Completing either level opens a celebration with the final score and time. Level 1 offers progression to Level 2; Level 2 offers a replay. Both offer a return to the menu.
 - Levels have win and lose states; finishing Level 1 enables progression to Level 2.
 - Completed levels, highest unlocked level, best score, and best completion times are stored in browser `localStorage`. Use **Reset Progress** in the main menu to clear them. Temporary gameplay state is not saved.
 
