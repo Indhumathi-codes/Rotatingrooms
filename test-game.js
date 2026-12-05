@@ -461,6 +461,38 @@ completeTrainingLevel(refreshedGame);
 assert.equal(refreshedGame.elements.get("levelCompletionOverlay").hidden, false);
 assert.equal(refreshedGame.elements.get("completionTitle").textContent, "LEVEL 1 COMPLETED!");
 
+// Completing the route after the player has already reached the exit should still win.
+const exitBeforeRouteCore = {
+  ...core,
+  createLevel1Puzzle() {
+    return {
+      level: 1,
+      columns: 2,
+      rows: 1,
+      rooms: [
+        new core.Room(0, 0, { east: true, west: true }),
+        new core.Room(1, 0, { west: true, north: true, south: true })
+      ],
+      entrance: { x: 0, y: 0 },
+      exit: { x: 1, y: 0 },
+      path: [[0, 0], [1, 0]],
+      obstacles: []
+    };
+  }
+};
+const exitBeforeRouteGame = createGame({}, exitBeforeRouteCore);
+exitBeforeRouteGame.elements.get("playGameButton").click();
+exitBeforeRouteGame.pressKey("ArrowRight");
+assert.equal(exitBeforeRouteGame.elements.get("levelCompletionOverlay").hidden, true);
+const exitBeforeRouteBoard = exitBeforeRouteGame.elements.get("gameCanvas");
+const exitBeforeRouteBounds = exitBeforeRouteBoard.getBoundingClientRect();
+exitBeforeRouteBoard.dispatch("click", {
+  clientX: exitBeforeRouteBounds.width * 0.75,
+  clientY: exitBeforeRouteBounds.height / 2
+});
+assert.equal(exitBeforeRouteGame.elements.get("levelCompletionOverlay").hidden, false);
+assert.equal(exitBeforeRouteGame.elements.get("completionTitle").textContent, "LEVEL 1 COMPLETED!");
+
 const levelTwoCore = {
   ...core,
   createLevel2Puzzle() {

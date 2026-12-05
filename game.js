@@ -302,8 +302,8 @@
     player = new core.Player(puzzle.entrance.x, puzzle.entrance.y);
     visitedRooms = new Set([puzzle.entrance.y * puzzle.columns + puzzle.entrance.x]);
     blockers = index === 2 ? [
-      new core.MovingBlocker([{ x: 1, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 1, y: 3 }], 2),
-      new core.MovingBlocker([{ x: 0, y: 1 }, { x: 2, y: 1 }, { x: 4, y: 1 }], 1.5)
+      new core.MovingBlocker([{ x: 1, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 1, y: 3 }], 2.5),
+      new core.MovingBlocker([{ x: 0, y: 1 }, { x: 2, y: 1 }, { x: 4, y: 1 }], 2)
     ] : [];
     puzzle.obstacles = [];
     levelButtons.forEach(button => button.classList.toggle("active", Number(button.dataset.level) === index));
@@ -1011,6 +1011,11 @@
     puzzle.rooms[index].rotateClockwise();
     animateRoomRotation(index);
     moves++;
+
+    if (core.isLevelComplete(puzzle, player)) {
+      completeLevel();
+      return;
+    }
 
     if (core.isPuzzleSolved(puzzle)) {
       statusText.textContent = levelIndex === 1
