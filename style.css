@@ -85,6 +85,31 @@ button { font: inherit; }
   padding: 42px 48px;
   overflow: hidden;
 }
+.level-select-screen { padding: 33px 36px 29px; }
+.level-select-heading { padding-bottom: 21px; border-bottom: 1px solid #263441; }
+.level-select-heading h1 { margin: 11px 0 7px; font-size: clamp(32px, 4vw, 45px); letter-spacing: -1.7px; }
+.level-select-heading .menu-description { font-size: 13px; }
+.level-select-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; padding: 22px 0; }
+.level-select-card { display: flex; min-width: 0; min-height: 220px; flex-direction: column; padding: 19px; border: 1px solid #2d404c; border-radius: 6px; background: linear-gradient(145deg, rgba(21, 34, 46, .92), rgba(11, 18, 26, .8)); color: var(--text); cursor: pointer; text-align: left; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+.level-select-card:hover:not(:disabled) { transform: translateY(-2px); border-color: rgba(120, 240, 193, .65); background: linear-gradient(145deg, rgba(25, 45, 54, .96), rgba(12, 21, 29, .9)); }
+.level-select-card:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+.level-select-card:disabled { cursor: not-allowed; opacity: .7; }
+.level-select-card.completed { border-color: rgba(120, 240, 193, .45); }
+.level-select-card.completed .level-card-status { color: var(--mint); }
+.level-card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.level-card-number { color: #748895; font: 500 11px "DM Mono", monospace; letter-spacing: 1px; }
+.level-card-status { display: inline-flex; align-items: center; gap: 5px; color: var(--mint); font: 8px "DM Mono", monospace; letter-spacing: .7px; }
+.level-select-card:disabled .level-card-status { color: #a4b0b4; }
+.level-lock-icon { position: relative; display: inline-block; width: 10px; height: 8px; margin: 5px 2px 0 0; border: 1px solid currentColor; border-radius: 2px; }
+.level-lock-icon::before { position: absolute; top: -7px; left: 2px; width: 4px; height: 6px; border: 1px solid currentColor; border-bottom: 0; border-radius: 5px 5px 0 0; content: ""; }
+.level-completed-icon { color: var(--mint); font: 700 11px "DM Mono", monospace; }
+.level-card-title { margin-top: 21px; color: #e9f0f0; font: 600 23px "Space Grotesk", sans-serif; letter-spacing: -.5px; }
+.level-card-description { margin-top: 7px; color: #91a1a9; font-size: 12px; line-height: 1.6; }
+.level-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 15px; border-top: 1px solid rgba(124, 149, 164, .17); color: #7e9099; font-size: 10px; }
+.level-card-action { flex: 0 0 auto; color: var(--mint); font: 9px "DM Mono", monospace; letter-spacing: .45px; }
+.level-select-card:disabled .level-card-action { color: #82909e; }
+.level-card-action b { margin-left: 5px; font-size: 14px; vertical-align: -1px; }
+.level-select-actions { border-top: 1px solid #263441; padding-top: 18px; }
 .menu-copy { position: relative; z-index: 1; }
 .menu-copy h1, .instructions-heading h1 {
   margin: 15px 0 13px;
@@ -531,6 +556,11 @@ h1 span { color: var(--mint); }
   .menu-room.horizontal::before { height: 4px; }
   .menu-room.vertical::before, .menu-room.turn::before { width: 4px; }
   .menu-room.turn::after { height: 4px; }
+  .level-select-screen { padding: 24px 17px 19px; }
+  .level-select-heading h1 { font-size: clamp(32px, 10vw, 42px); }
+  .level-select-grid { grid-template-columns: 1fr; gap: 9px; padding: 15px 0; }
+  .level-select-card { min-height: 190px; padding: 17px; }
+  .level-select-actions { padding-top: 15px; }
   .instructions-screen { padding: 24px 17px 19px; }
   .instructions-grid { grid-template-columns: 1fr; gap: 8px; padding: 15px 0; }
   .instruction-card { min-height: 0; padding: 14px; }

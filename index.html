@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1018">
     <title>Rotating Rooms</title>
-    <link rel="stylesheet" href="style.css?v=20261205-3">
+    <link rel="stylesheet" href="style.css?v=20261205-4">
   </head>
   <body>
     <main class="game-shell">
@@ -67,6 +67,50 @@
             <span class="menu-room horizontal"></span>
           </div>
           <div class="menu-art-ports"><span>IN</span><i></i><i></i><i></i><span>OUT</span></div>
+        </div>
+      </section>
+
+      <section class="level-select-screen screen-card" id="levelSelectScreen" aria-labelledby="levelSelectTitle" hidden>
+        <div class="level-select-heading">
+          <div class="eyebrow"><span class="eyebrow-line"></span> CHOOSE YOUR CHALLENGE</div>
+          <h1 id="levelSelectTitle">SELECT A <span>LEVEL</span></h1>
+          <p class="menu-description">Complete each puzzle to unlock the next challenge.</p>
+        </div>
+        <div class="level-select-grid" role="group" aria-label="Available levels">
+          <button class="level-select-card" data-level="1" type="button">
+            <span class="level-card-header">
+              <span class="level-card-number">01</span>
+              <span class="level-card-status">
+                <span class="level-completed-icon" id="levelCardCompleteIcon1" aria-hidden="true" hidden>✓</span>
+                <span id="levelCardStatus1">AVAILABLE</span>
+              </span>
+            </span>
+            <span class="level-card-title">Training</span>
+            <span class="level-card-description">A relaxed three-room puzzle to learn the basics. No timer.</span>
+            <span class="level-card-footer">
+              <span id="levelCardRequirement1">Ready to play</span>
+              <span class="level-card-action">START LEVEL <b aria-hidden="true">→</b></span>
+            </span>
+          </button>
+          <button class="level-select-card locked" data-level="2" type="button" disabled>
+            <span class="level-card-header">
+              <span class="level-card-number">02</span>
+              <span class="level-card-status">
+                <span class="level-lock-icon" id="levelCardLock2" aria-hidden="true"></span>
+                <span class="level-completed-icon" id="levelCardCompleteIcon2" aria-hidden="true" hidden>✓</span>
+                <span id="levelCardStatus2">LOCKED</span>
+              </span>
+            </span>
+            <span class="level-card-title">The Gauntlet</span>
+            <span class="level-card-description">A larger puzzle with moving blockers and a ticking clock.</span>
+            <span class="level-card-footer">
+              <span id="levelCardRequirement2">Complete Level 1 to unlock</span>
+              <span class="level-card-action">START LEVEL <b aria-hidden="true">→</b></span>
+            </span>
+          </button>
+        </div>
+        <div class="level-select-actions">
+          <button class="restart-button back-menu-button" id="levelSelectBackButton" type="button">← BACK TO MENU</button>
         </div>
       </section>
 
@@ -260,6 +304,6 @@
       <footer class="site-foot"><span>ROOMS ARE CONNECTED WHEN THEIR DOORS ALIGN</span><span>DESIGNED TO MAKE YOU THINK <b>↗</b></span></footer>
     </main>
     <script src="core.js?v=20261203-3"></script>
-    <script src="game.js?v=20261205-5"></script>
+    <script src="game.js?v=20261205-6"></script>
   </body>
 </html>

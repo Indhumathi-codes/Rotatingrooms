@@ -24,6 +24,7 @@
   const completionBestScoreText = document.getElementById("completionBestScoreText");
   const completionFastestTimeText = document.getElementById("completionFastestTimeText");
   const mainMenu = document.getElementById("mainMenu");
+  const levelSelectScreen = document.getElementById("levelSelectScreen");
   const instructionsScreen = document.getElementById("instructionsScreen");
   const gameScreen = document.getElementById("gameScreen");
   const playGameButton = document.getElementById("playGameButton");
@@ -38,12 +39,14 @@
   const completedLevelsText = document.getElementById("completedLevelsText");
   const bestTimesText = document.getElementById("bestTimesText");
   const progressNotice = document.getElementById("progressNotice");
+  const levelSelectBackButton = document.getElementById("levelSelectBackButton");
   const timerText = document.getElementById("timerText");
   const timerStat = document.getElementById("timerStat");
   const hudLevel = document.getElementById("hudLevel");
   const scoreText = document.getElementById("scoreText");
   const rotationsText = document.getElementById("rotationsText");
   const levelButtons = [...document.querySelectorAll(".level-button")];
+  const levelSelectButtons = [...document.querySelectorAll(".level-select-card")];
   const eyebrow = gameScreen.querySelector(".eyebrow");
   const subtitle = document.querySelector(".subtitle");
   const TAU = Math.PI * 2;
@@ -115,6 +118,7 @@
     }
 
     const completedLevels = [...new Set(value.completedLevels)].sort();
+    if (completedLevels.includes(2) && !completedLevels.includes(1)) return null;
     const bestScores = {};
     const bestCompletionTimes = {};
     for (const level of [1, 2]) {
@@ -135,10 +139,7 @@
     if (value.bestScore > 0 && completedLevels.length === 0) return null;
     return {
       version: PROGRESS_SCHEMA_VERSION,
-      highestUnlockedLevel: Math.max(
-        value.highestUnlockedLevel,
-        completedLevels.includes(1) || completedLevels.includes(2) ? 2 : 1
-      ),
+      highestUnlockedLevel: completedLevels.includes(1) ? 2 : 1,
       bestScore: Math.max(value.bestScore, ...Object.values(bestScores).filter(score => score !== null)),
       completedLevels,
       bestScores,
@@ -218,6 +219,36 @@
     bestTimesText.textContent =
       `L1 ${formatCompletionTime(progress.bestCompletionTimes[1])} · ` +
       `L2 ${formatCompletionTime(progress.bestCompletionTimes[2])}`;
+    levelSelectButtons.forEach(button => {
+      const level = Number(button.dataset.level);
+      const unlocked = isLevelUnlocked(level);
+      const completed = progress.completedLevels.includes(level);
+      const statusText = document.getElementById(`levelCardStatus${level}`);
+      const requirementText = document.getElementById(`levelCardRequirement${level}`);
+      const lockIcon = document.getElementById(`levelCardLock${level}`);
+      const completedIcon = document.getElementById(`levelCardCompleteIcon${level}`);
+      button.disabled = !unlocked;
+      button.classList.toggle("locked", !unlocked);
+      button.classList.toggle("completed", completed);
+      statusText.textContent = completed ? "COMPLETED" : unlocked ? "AVAILABLE" : "LOCKED";
+      requirementText.textContent = completed
+        ? "Completed — play again"
+        : unlocked
+          ? "Ready to play"
+          : `Complete Level ${level - 1} to unlock`;
+      if (lockIcon) lockIcon.hidden = unlocked;
+      if (completedIcon) completedIcon.hidden = !completed;
+    });
+    levelButtons.forEach(button => {
+      button.disabled = !isLevelUnlocked(Number(button.dataset.level));
+    });
+  }
+
+  function isLevelUnlocked(level) {
+    return Number.isInteger(level) &&
+      level >= 1 &&
+      level <= 2 &&
+      (level === 1 || progress.completedLevels.includes(level - 1));
   }
 
   function recordLevelCompletion(level, completedScore, completionTime) {
@@ -226,7 +257,7 @@
     const previousBestTime = progress.bestCompletionTimes[level];
     progress = {
       version: PROGRESS_SCHEMA_VERSION,
-      highestUnlockedLevel: Math.max(progress.highestUnlockedLevel, Math.min(2, level + 1)),
+      highestUnlockedLevel: completedLevels.includes(1) ? 2 : 1,
       bestScore: Math.max(progress.bestScore, completedScore),
       completedLevels,
       bestScores: {
@@ -280,6 +311,7 @@
   }
 
   function loadLevel(index) {
+    if (!isLevelUnlocked(index)) return false;
     cancelRoomAnimations();
     levelIndex = index;
     puzzle = index === 1 ? core.createLevel1Puzzle() : core.createLevel2Puzzle();
@@ -319,11 +351,13 @@
     updateHud();
     draw();
     scheduleTick();
+    return true;
   }
 
   function showScreen(screen) {
     screenMode = screen;
     mainMenu.hidden = screen !== "menu";
+    levelSelectScreen.hidden = screen !== "level-select";
     instructionsScreen.hidden = screen !== "instructions";
     gameScreen.hidden = screen !== "game";
 
@@ -334,6 +368,11 @@
     } else {
       cancelRoomAnimations();
     }
+  }
+
+  function enterLevel(level) {
+    if (!isLevelUnlocked(level) || !loadLevel(level)) return;
+    showScreen("game");
   }
 
   function hasUnsavedLevelProgress() {
@@ -1186,10 +1225,16 @@
       playGameButton.focus();
     })
   );
-  playGameButton.addEventListener("click", () => showScreen("game"));
+  playGameButton.addEventListener("click", () => showScreen("level-select"));
   instructionsButton.addEventListener("click", () => showScreen("instructions"));
   instructionsBackButton.addEventListener("click", () => showScreen("menu"));
-  instructionsPlayButton.addEventListener("click", () => showScreen("game"));
+  instructionsPlayButton.addEventListener("click", () => showScreen("level-select"));
+  levelSelectBackButton.addEventListener("click", () => showScreen("menu"));
+  levelSelectButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      enterLevel(Number(button.dataset.level));
+    });
+  });
   gameBackButton.addEventListener("click", () => {
     if (!levelCompletionOverlay.hidden) return;
     returnToMenu();
@@ -1201,7 +1246,9 @@
   });
   levelButtons.forEach(button => {
     button.addEventListener("click", () => {
-      if (levelCompletionOverlay.hidden) loadLevel(Number(button.dataset.level));
+      if (levelCompletionOverlay.hidden && isLevelUnlocked(Number(button.dataset.level))) {
+        loadLevel(Number(button.dataset.level));
+      }
     });
   });
   window.addEventListener("resize", draw);
