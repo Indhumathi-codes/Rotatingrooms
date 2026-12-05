@@ -21,6 +21,8 @@
   const completionMessage = document.getElementById("completionMessage");
   const completionScoreText = document.getElementById("completionScoreText");
   const completionTimeText = document.getElementById("completionTimeText");
+  const completionBestScoreText = document.getElementById("completionBestScoreText");
+  const completionFastestTimeText = document.getElementById("completionFastestTimeText");
   const mainMenu = document.getElementById("mainMenu");
   const instructionsScreen = document.getElementById("instructionsScreen");
   const gameScreen = document.getElementById("gameScreen");
@@ -46,7 +48,7 @@
   const subtitle = document.querySelector(".subtitle");
   const TAU = Math.PI * 2;
   const PROGRESS_STORAGE_KEY = "rotatingRoomsProgress";
-  const PROGRESS_SCHEMA_VERSION = 1;
+  const PROGRESS_SCHEMA_VERSION = 2;
   const GAME_STATE = Object.freeze({
     PLAYING: "playing",
     PAUSED: "paused",
@@ -89,6 +91,7 @@
       highestUnlockedLevel: 1,
       bestScore: 0,
       completedLevels: [],
+      bestScores: { 1: null, 2: null },
       bestCompletionTimes: { 1: null, 2: null }
     };
   }
@@ -99,25 +102,33 @@
 
   function validateSavedProgress(value) {
     if (!isRecord(value) ||
-      value.version !== PROGRESS_SCHEMA_VERSION ||
+      (value.version !== 1 && value.version !== PROGRESS_SCHEMA_VERSION) ||
       !Number.isInteger(value.highestUnlockedLevel) ||
       (value.highestUnlockedLevel !== 1 && value.highestUnlockedLevel !== 2) ||
       !Number.isSafeInteger(value.bestScore) ||
       value.bestScore < 0 ||
       !Array.isArray(value.completedLevels) ||
       !value.completedLevels.every(level => level === 1 || level === 2) ||
+      (value.version === PROGRESS_SCHEMA_VERSION && !isRecord(value.bestScores)) ||
       !isRecord(value.bestCompletionTimes)) {
       return null;
     }
 
     const completedLevels = [...new Set(value.completedLevels)].sort();
+    const bestScores = {};
     const bestCompletionTimes = {};
     for (const level of [1, 2]) {
+      const bestScore = value.version === 1 ? null : value.bestScores[level];
       const time = value.bestCompletionTimes[level];
+      if (bestScore !== null && (!Number.isSafeInteger(bestScore) || bestScore < 0)) {
+        return null;
+      }
+      if (bestScore !== null && !completedLevels.includes(level)) return null;
       if (time !== null && (typeof time !== "number" || !Number.isFinite(time) || time < 0)) {
         return null;
       }
       if (time !== null && !completedLevels.includes(level)) return null;
+      bestScores[level] = bestScore;
       bestCompletionTimes[level] = time;
     }
 
@@ -128,8 +139,9 @@
         value.highestUnlockedLevel,
         completedLevels.includes(1) || completedLevels.includes(2) ? 2 : 1
       ),
-      bestScore: value.bestScore,
+      bestScore: Math.max(value.bestScore, ...Object.values(bestScores).filter(score => score !== null)),
       completedLevels,
+      bestScores,
       bestCompletionTimes
     };
   }
@@ -210,12 +222,19 @@
 
   function recordLevelCompletion(level, completedScore, completionTime) {
     const completedLevels = [...new Set([...progress.completedLevels, level])].sort();
+    const previousBestScore = progress.bestScores[level];
     const previousBestTime = progress.bestCompletionTimes[level];
     progress = {
       version: PROGRESS_SCHEMA_VERSION,
       highestUnlockedLevel: Math.max(progress.highestUnlockedLevel, Math.min(2, level + 1)),
       bestScore: Math.max(progress.bestScore, completedScore),
       completedLevels,
+      bestScores: {
+        ...progress.bestScores,
+        [level]: previousBestScore === null
+          ? completedScore
+          : Math.max(previousBestScore, completedScore)
+      },
       bestCompletionTimes: {
         ...progress.bestCompletionTimes,
         [level]: previousBestTime === null
@@ -283,8 +302,8 @@
     player = new core.Player(puzzle.entrance.x, puzzle.entrance.y);
     visitedRooms = new Set([puzzle.entrance.y * puzzle.columns + puzzle.entrance.x]);
     blockers = index === 2 ? [
-      new core.MovingBlocker([{ x: 1, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 1, y: 3 }], 1.6),
-      new core.MovingBlocker([{ x: 0, y: 1 }, { x: 2, y: 1 }, { x: 4, y: 1 }], 1.2)
+      new core.MovingBlocker([{ x: 1, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 1, y: 3 }], 2),
+      new core.MovingBlocker([{ x: 0, y: 1 }, { x: 2, y: 1 }, { x: 4, y: 1 }], 1.5)
     ] : [];
     puzzle.obstacles = [];
     levelButtons.forEach(button => button.classList.toggle("active", Number(button.dataset.level) === index));
@@ -389,6 +408,9 @@
       : "Amazing! You cleared the gauntlet!";
     completionScoreText.textContent = score.toLocaleString();
     completionTimeText.textContent = formatCompletionTime(elapsed);
+    completionBestScoreText.textContent = progress.bestScores[levelIndex].toLocaleString();
+    completionFastestTimeText.textContent =
+      formatCompletionTime(progress.bestCompletionTimes[levelIndex]);
     completionNextLevelButton.hidden = false;
     completionNextLevelButton.innerHTML = levelIndex === 1
       ? 'PLAY LEVEL 2 <span aria-hidden="true">→</span>'

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1018">
     <title>Rotating Rooms</title>
-    <link rel="stylesheet" href="style.css?v=20261205-1">
+    <link rel="stylesheet" href="style.css?v=20261205-3">
   </head>
   <body>
     <main class="game-shell">
@@ -90,7 +90,7 @@
           <article class="instruction-card">
             <span class="instruction-number">03 / MOVE</span>
             <h2>Guide your player</h2>
-            <p>Use the <b>Arrow Keys</b> or <b>W A S D</b> to move one room at a time. Press <b>P</b> to pause or resume. Closed or mismatched doors block movement.</p>
+            <p>Use the <b>Arrow Keys</b> or <b>W A S D</b> to move one room at a time. Closed or mismatched doors block movement.</p>
           </article>
           <article class="instruction-card">
             <span class="instruction-number">04 / LEVELS</span>
@@ -98,6 +98,54 @@
             <p><b>Level 1 — Training:</b> a simple route with no timer. <b>Level 2 — Gauntlet:</b> a larger puzzle with moving blockers and a 75-second countdown. Avoid blockers and reach the exit before time runs out.</p>
           </article>
         </div>
+        <section class="controls-guide" aria-labelledby="controlsGuideTitle">
+          <div class="controls-guide-heading">
+            <div>
+              <span class="instruction-number">QUICK REFERENCE</span>
+              <h2 id="controlsGuideTitle">Keyboard &amp; mouse controls</h2>
+            </div>
+            <p>Everything you need to guide the player and manage a level.</p>
+          </div>
+          <div class="controls-guide-grid">
+            <article class="control-guide-card">
+              <div class="arrow-key-layout" aria-label="Arrow keys">
+                <kbd>↑</kbd>
+                <kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>
+              </div>
+              <div class="control-guide-copy">
+                <h3>Move player</h3>
+                <p>Arrow keys / WASD</p>
+              </div>
+            </article>
+            <article class="control-guide-card">
+              <div class="control-key">
+                <kbd class="wide-key">CLICK</kbd>
+              </div>
+              <div class="control-guide-copy">
+                <h3>Rotate a room</h3>
+                <p>Click a room to turn it clockwise</p>
+              </div>
+            </article>
+            <article class="control-guide-card">
+              <div class="control-key">
+                <kbd>P</kbd>
+              </div>
+              <div class="control-guide-copy">
+                <h3>Pause / resume</h3>
+                <p>Toggle the game while playing</p>
+              </div>
+            </article>
+            <article class="control-guide-card">
+              <div class="control-key">
+                <kbd>R</kbd>
+              </div>
+              <div class="control-guide-copy">
+                <h3>Restart level</h3>
+                <p>Start the current level over</p>
+              </div>
+            </article>
+          </div>
+        </section>
         <div class="instructions-actions">
           <button class="restart-button back-menu-button" id="instructionsBackButton">← BACK TO MENU</button>
           <button class="menu-action primary-action compact-action" id="instructionsPlayButton">PLAY GAME <span aria-hidden="true">→</span></button>
@@ -181,6 +229,8 @@
             <div class="completion-results">
               <div><span>FINAL SCORE</span><strong id="completionScoreText">0</strong></div>
               <div><span>TIME TAKEN</span><strong id="completionTimeText">0:00</strong></div>
+              <div><span>LEVEL BEST SCORE</span><strong id="completionBestScoreText">0</strong></div>
+              <div><span>FASTEST TIME</span><strong id="completionFastestTimeText">0:00</strong></div>
             </div>
             <div class="completion-actions">
               <button class="menu-action primary-action completion-primary-button"
@@ -210,6 +260,6 @@
       <footer class="site-foot"><span>ROOMS ARE CONNECTED WHEN THEIR DOORS ALIGN</span><span>DESIGNED TO MAKE YOU THINK <b>↗</b></span></footer>
     </main>
     <script src="core.js?v=20261203-3"></script>
-    <script src="game.js?v=20261205-1"></script>
+    <script src="game.js?v=20261205-3"></script>
   </body>
 </html>

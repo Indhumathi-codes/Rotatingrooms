@@ -92,7 +92,8 @@ function createGame(initialStorage = {}, gameCore = core) {
     "resumeButton", "pauseRestartButton", "restartButton", "nextLevelButton",
     "levelCompletionOverlay", "completionNextLevelButton", "completionPlayAgainButton",
     "completionMenuButton", "completionTitle", "completionMessage",
-    "completionScoreText", "completionTimeText",
+    "completionScoreText", "completionTimeText", "completionBestScoreText",
+    "completionFastestTimeText",
     "mainMenu", "instructionsScreen", "gameScreen", "playGameButton",
     "instructionsButton", "instructionsBackButton", "instructionsPlayButton",
     "gameBackButton", "resetProgressButton", "highestUnlockedLevelText",
@@ -207,7 +208,7 @@ function createGame(initialStorage = {}, gameCore = core) {
   };
 }
 
-function completeTrainingLevel(game) {
+function completeTrainingLevel(game, extraRotations = 0, extraDelay = 0) {
   game.elements.get("playGameButton").click();
   const board = game.elements.get("gameCanvas");
   const bounds = board.getBoundingClientRect();
@@ -217,7 +218,13 @@ function completeTrainingLevel(game) {
       clientY: bounds.height / 2
     });
   }
-  game.advanceTime(200);
+  for (let turn = 0; turn < extraRotations; turn++) {
+    board.dispatch("click", {
+      clientX: bounds.width * 0.5,
+      clientY: bounds.height / 2
+    });
+  }
+  game.advanceTime(200 + extraDelay);
   game.pressKey("ArrowRight");
   game.pressKey("ArrowRight");
 }
@@ -245,6 +252,23 @@ assert.equal(loadedGame.elements.get("highestUnlockedLevelText").textContent, "L
 assert.equal(loadedGame.elements.get("bestScoreText").textContent, "740");
 assert.equal(loadedGame.elements.get("completedLevelsText").textContent, "Level 1 · Level 2");
 assert.equal(loadedGame.elements.get("bestTimesText").textContent, "L1 1:23 · L2 2:05");
+assert.deepEqual(JSON.parse(loadedGame.getStoredValue(STORAGE_KEY)), savedFixture);
+completeTrainingLevel(loadedGame);
+const migratedProgress = JSON.parse(loadedGame.getStoredValue(STORAGE_KEY));
+assert.equal(migratedProgress.version, 2);
+assert.equal(migratedProgress.bestScore, 740);
+assert.equal(migratedProgress.bestScores[1], 625);
+assert.equal(migratedProgress.bestCompletionTimes[2], 125);
+assert.ok(migratedProgress.bestCompletionTimes[1] < savedFixture.bestCompletionTimes[1]);
+
+const invalidBestScores = {
+  ...savedFixture,
+  version: 2,
+  bestScores: { 1: -10, 2: null }
+};
+const invalidBestScoresGame = createGame({ [STORAGE_KEY]: JSON.stringify(invalidBestScores) });
+assert.equal(invalidBestScoresGame.getStoredValue(STORAGE_KEY), null);
+assert.match(invalidBestScoresGame.elements.get("progressNotice").textContent, /invalid/);
 
 // Exercise the controller: Level 1 remains untimed, restarts cleanly, and saves only on victory.
 freshGame.elements.get("playGameButton").click();
@@ -377,11 +401,17 @@ assert.equal(freshGame.elements.get("levelCompletionOverlay").hidden, false);
 assert.equal(freshGame.elements.get("completionTitle").textContent, "LEVEL 1 COMPLETED!");
 assert.equal(freshGame.elements.get("completionMessage").textContent, "Amazing! You solved the puzzle!");
 assert.equal(freshGame.elements.get("completionScoreText").textContent, "625");
+assert.equal(freshGame.elements.get("completionBestScoreText").textContent, "625");
+assert.equal(freshGame.elements.get("completionFastestTimeText").textContent,
+  freshGame.elements.get("completionTimeText").textContent);
 assert.match(freshGame.elements.get("completionTimeText").textContent, /^\d+:\d{2}$/);
 
 const levelOneProgress = JSON.parse(freshGame.getStoredValue(STORAGE_KEY));
+assert.equal(levelOneProgress.version, 2);
 assert.equal(levelOneProgress.highestUnlockedLevel, 2);
 assert.equal(levelOneProgress.bestScore, 625);
+assert.equal(levelOneProgress.bestScores[1], 625);
+assert.equal(levelOneProgress.bestScores[2], null);
 assert.deepEqual(levelOneProgress.completedLevels, [1]);
 assert.equal(typeof levelOneProgress.bestCompletionTimes[1], "number");
 assert.equal(levelOneProgress.bestCompletionTimes[2], null);
@@ -400,6 +430,8 @@ const playAgainGame = createGame();
 completeTrainingLevel(playAgainGame);
 const playAgainProgress = JSON.parse(playAgainGame.getStoredValue(STORAGE_KEY));
 assert.equal(playAgainGame.elements.get("levelCompletionOverlay").hidden, false);
+assert.equal(playAgainGame.elements.get("completionBestScoreText").textContent, "625");
+const firstBestCompletionTime = playAgainProgress.bestCompletionTimes[1];
 playAgainGame.elements.get("completionPlayAgainButton").click();
 playAgainGame.runPendingTimers();
 assert.equal(playAgainGame.elements.get("levelCompletionOverlay").hidden, true);
@@ -407,9 +439,15 @@ assert.equal(playAgainGame.elements.get("hudLevel").textContent, "01 / TRAINING"
 assert.equal(playAgainGame.elements.get("rotationsText").textContent, "0");
 assert.equal(playAgainGame.elements.get("timerStat").hidden, true);
 assert.deepEqual(JSON.parse(playAgainGame.getStoredValue(STORAGE_KEY)), playAgainProgress);
-completeTrainingLevel(playAgainGame);
+completeTrainingLevel(playAgainGame, 4, 2000);
 assert.equal(playAgainGame.elements.get("levelCompletionOverlay").hidden, false);
 assert.equal(playAgainGame.elements.get("completionTitle").textContent, "LEVEL 1 COMPLETED!");
+assert.equal(playAgainGame.elements.get("completionScoreText").textContent, "525");
+assert.equal(playAgainGame.elements.get("completionBestScoreText").textContent, "625");
+assert.equal(playAgainGame.elements.get("completionFastestTimeText").textContent, "0:00");
+assert.equal(JSON.parse(playAgainGame.getStoredValue(STORAGE_KEY)).bestScores[1], 625);
+assert.equal(JSON.parse(playAgainGame.getStoredValue(STORAGE_KEY)).bestCompletionTimes[1],
+  firstBestCompletionTime);
 playAgainGame.elements.get("completionNextLevelButton").click();
 playAgainGame.runPendingTimers();
 playAgainGame.levelButtons[1].click();
@@ -451,6 +489,10 @@ assert.equal(levelTwoCompletionGame.elements.get("completionTitle").textContent,
 assert.equal(levelTwoCompletionGame.elements.get("completionNextLevelButton").hidden, false);
 assert.equal(levelTwoCompletionGame.elements.get("completionPlayAgainButton").hidden, true);
 assert.equal(levelTwoCompletionGame.elements.get("completionNextLevelButton").innerHTML, "PLAY AGAIN");
+assert.equal(levelTwoCompletionGame.elements.get("completionBestScoreText").textContent,
+  levelTwoCompletionGame.elements.get("completionScoreText").textContent);
+assert.equal(JSON.parse(levelTwoCompletionGame.getStoredValue(STORAGE_KEY)).bestScores[2],
+  Number(levelTwoCompletionGame.elements.get("completionBestScoreText").textContent.replace(/,/g, "")));
 const levelTwoCompletionScore = levelTwoCompletionGame.elements.get("scoreText").textContent;
 levelTwoCompletionGame.moveButtons[1].click();
 assert.equal(levelTwoCompletionGame.elements.get("scoreText").textContent, levelTwoCompletionScore);
