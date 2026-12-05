@@ -6,6 +6,7 @@ Rotating Rooms is a browser-based puzzle game built with HTML5 Canvas and vanill
 
 - Click a room to rotate it 90 degrees clockwise.
 - Click the on-screen direction buttons, use the arrow keys, or press **W A S D** to move one room at a time.
+- Press **P** or the in-game **Pause** button to pause or resume. Pausing stops the timer and gameplay without losing your current position or score.
 - Neighbouring rooms connect only when both sides have an open door.
 - Reach the exit after creating a valid entrance-to-exit path.
 - In Level 1, once the route is ready, press **Right Arrow** twice; the game will prompt you after the first move.

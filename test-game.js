@@ -88,7 +88,8 @@ function createGame(initialStorage = {}, gameCore = core) {
   const context = createDrawingContext();
 
   [
-    "gameCanvas", "statusText", "boardHint", "restartButton", "nextLevelButton",
+    "gameCanvas", "statusText", "boardHint", "pauseButton", "pauseOverlay",
+    "resumeButton", "pauseRestartButton", "restartButton", "nextLevelButton",
     "levelCompletionOverlay", "completionNextLevelButton", "completionPlayAgainButton",
     "completionMenuButton", "completionTitle", "completionMessage",
     "completionScoreText", "completionTimeText",
@@ -119,6 +120,7 @@ function createGame(initialStorage = {}, gameCore = core) {
   elements.get("nextLevelButton").hidden = true;
   elements.get("timerStat").hidden = true;
   elements.get("levelCompletionOverlay").hidden = true;
+  elements.get("pauseOverlay").hidden = true;
 
   const document = {
     activeElement: null,
@@ -274,6 +276,51 @@ assert.equal(freshGame.elements.get("rotationsText").textContent, "0");
 assert.equal(freshGame.elements.get("scoreText").textContent, "0");
 assert.equal(freshGame.elements.get("statusText").textContent, "Training level — no timer.");
 
+// Pausing preserves the current route, position, score, and rotations while blocking input.
+const pausedTrainingGame = createGame();
+pausedTrainingGame.elements.get("playGameButton").click();
+const pausedTrainingBoard = pausedTrainingGame.elements.get("gameCanvas");
+const pausedTrainingBounds = pausedTrainingBoard.getBoundingClientRect();
+for (const fraction of [0.17, 0.5, 0.83]) {
+  pausedTrainingBoard.dispatch("click", {
+    clientX: pausedTrainingBounds.width * fraction,
+    clientY: pausedTrainingBounds.height / 2
+  });
+}
+pausedTrainingGame.advanceTime(200);
+pausedTrainingGame.pressKey("ArrowRight");
+assert.equal(pausedTrainingGame.elements.get("scoreText").textContent, "100");
+assert.equal(pausedTrainingGame.elements.get("rotationsText").textContent, "3");
+const statusBeforePause = pausedTrainingGame.elements.get("statusText").textContent;
+pausedTrainingGame.elements.get("pauseButton").click();
+assert.equal(pausedTrainingGame.elements.get("pauseOverlay").hidden, false);
+assert.equal(pausedTrainingGame.elements.get("statusText").textContent, "Paused.");
+pausedTrainingGame.pressKey("ArrowRight");
+pausedTrainingGame.moveButtons[3].click();
+pausedTrainingBoard.dispatch("click", {
+  clientX: pausedTrainingBounds.width * 0.5,
+  clientY: pausedTrainingBounds.height / 2
+});
+assert.equal(pausedTrainingGame.elements.get("levelCompletionOverlay").hidden, true);
+assert.equal(pausedTrainingGame.elements.get("scoreText").textContent, "100");
+assert.equal(pausedTrainingGame.elements.get("rotationsText").textContent, "3");
+pausedTrainingGame.elements.get("resumeButton").click();
+assert.equal(pausedTrainingGame.elements.get("pauseOverlay").hidden, true);
+assert.equal(pausedTrainingGame.elements.get("statusText").textContent, statusBeforePause);
+pausedTrainingGame.pressKey("ArrowRight");
+assert.equal(pausedTrainingGame.elements.get("levelCompletionOverlay").hidden, false);
+
+// Returning to the menu immediately after pausing an untouched level does not strand pause state.
+const untouchedPausedGame = createGame();
+untouchedPausedGame.elements.get("playGameButton").click();
+untouchedPausedGame.elements.get("pauseButton").click();
+untouchedPausedGame.elements.get("gameBackButton").click();
+assert.equal(untouchedPausedGame.elements.get("gameScreen").hidden, true);
+untouchedPausedGame.elements.get("playGameButton").click();
+assert.equal(untouchedPausedGame.elements.get("pauseOverlay").hidden, true);
+untouchedPausedGame.pressKey("ArrowRight");
+assert.match(untouchedPausedGame.elements.get("statusText").textContent, /Blocked/);
+
 // After restart the player is back at the entrance, so turning the first two rooms opens a step east.
 for (const fraction of [0.17, 0.5]) {
   clickTrainingRoom(fraction);
@@ -413,6 +460,34 @@ assert.equal(levelTwoCompletionGame.elements.get("levelCompletionOverlay").hidde
 assert.equal(levelTwoCompletionGame.elements.get("hudLevel").textContent, "02 / GAUNTLET");
 levelTwoCompletionGame.pressKey("ArrowRight");
 assert.equal(levelTwoCompletionGame.elements.get("levelCompletionOverlay").hidden, false);
+
+// Level 2 timer and room/player input stay frozen until resumed.
+const pausedGauntletGame = createGame();
+pausedGauntletGame.elements.get("playGameButton").click();
+pausedGauntletGame.levelButtons[1].click();
+pausedGauntletGame.advanceTime(1500);
+const gauntletTimeBeforePause = pausedGauntletGame.elements.get("timerText").textContent;
+pausedGauntletGame.pressKey("p");
+assert.equal(pausedGauntletGame.elements.get("pauseOverlay").hidden, false);
+pausedGauntletGame.pressKey("ArrowRight");
+pausedGauntletGame.moveButtons[3].click();
+const pausedGauntletBoard = pausedGauntletGame.elements.get("gameCanvas");
+pausedGauntletBoard.dispatch("click", { clientX: 100, clientY: 100 });
+assert.equal(pausedGauntletGame.elements.get("rotationsText").textContent, "0");
+pausedGauntletGame.advanceTime(12000);
+assert.equal(pausedGauntletGame.elements.get("timerText").textContent, gauntletTimeBeforePause);
+assert.equal(pausedGauntletGame.getPendingFrameCount(), 0);
+pausedGauntletGame.pressKey("p");
+assert.equal(pausedGauntletGame.elements.get("pauseOverlay").hidden, true);
+assert.equal(pausedGauntletGame.elements.get("timerText").textContent, gauntletTimeBeforePause);
+pausedGauntletGame.advanceTime(1200);
+assert.ok(Number.parseInt(pausedGauntletGame.elements.get("timerText").textContent, 10) <
+  Number.parseInt(gauntletTimeBeforePause, 10));
+pausedGauntletGame.elements.get("pauseButton").click();
+pausedGauntletGame.elements.get("pauseRestartButton").click();
+assert.equal(pausedGauntletGame.elements.get("pauseOverlay").hidden, true);
+assert.equal(pausedGauntletGame.elements.get("timerText").textContent, "75s");
+assert.equal(pausedGauntletGame.elements.get("rotationsText").textContent, "0");
 
 const completionMenuGame = createGame();
 completeTrainingLevel(completionMenuGame);

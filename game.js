@@ -6,10 +6,14 @@
   const ctx = canvas.getContext("2d");
   const statusText = document.getElementById("statusText");
   const boardHint = document.getElementById("boardHint");
+  const pauseButton = document.getElementById("pauseButton");
   const restartButton = document.getElementById("restartButton");
   const moveButtons = [...document.querySelectorAll(".move-button")];
   const nextLevelButton = document.getElementById("nextLevelButton");
   const levelCompletionOverlay = document.getElementById("levelCompletionOverlay");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const resumeButton = document.getElementById("resumeButton");
+  const pauseRestartButton = document.getElementById("pauseRestartButton");
   const completionNextLevelButton = document.getElementById("completionNextLevelButton");
   const completionPlayAgainButton = document.getElementById("completionPlayAgainButton");
   const completionMenuButton = document.getElementById("completionMenuButton");
@@ -45,6 +49,7 @@
   const PROGRESS_SCHEMA_VERSION = 1;
   const GAME_STATE = Object.freeze({
     PLAYING: "playing",
+    PAUSED: "paused",
     WON: "won",
     LOST: "lost"
   });
@@ -75,6 +80,7 @@
   let exitEffect = null;
   let blockerHitEffect = null;
   let completionDismissPending = false;
+  let statusBeforePause = "";
   let dpr = 1;
 
   function createDefaultProgress() {
@@ -245,6 +251,7 @@
     if (state !== GAME_STATE.PLAYING) return;
     cancelRoomAnimations();
     state = nextState;
+    pauseButton.disabled = true;
     statusText.textContent = status;
     boardHint.innerHTML = hint;
     nextLevelButton.hidden = !(nextState === GAME_STATE.WON && levelIndex === 1);
@@ -260,6 +267,9 @@
     moves = 0;
     score = 0;
     completionBonusAwarded = false;
+    pauseOverlay.hidden = true;
+    pauseOverlay.setAttribute("aria-hidden", "true");
+    pauseButton.disabled = false;
     elapsed = 0;
     secondsLeft = puzzle.timeLimit || 0;
     state = GAME_STATE.PLAYING;
@@ -313,7 +323,12 @@
   }
 
   function returnToMenu() {
-    if (screenMode === "game" && state === GAME_STATE.PLAYING && hasUnsavedLevelProgress()) {
+    if (screenMode === "game" && state === GAME_STATE.PAUSED && !hasUnsavedLevelProgress()) {
+      resumeGame();
+    }
+    if (screenMode === "game" &&
+      (state === GAME_STATE.PLAYING || state === GAME_STATE.PAUSED) &&
+      hasUnsavedLevelProgress()) {
       const shouldLeave = window.confirm(
         "Return to the main menu? Your current level attempt will be discarded, but saved scores and completed levels will remain."
       );
@@ -408,6 +423,35 @@
   function resetPuzzle() {
     if (!levelCompletionOverlay.hidden) return;
     loadLevel(levelIndex);
+  }
+
+  function pauseGame() {
+    if (screenMode !== "game" || state !== GAME_STATE.PLAYING ||
+      !levelCompletionOverlay.hidden) return;
+    statusBeforePause = statusText.textContent;
+    state = GAME_STATE.PAUSED;
+    cancelRoomAnimations();
+    if (animationFrameId !== null) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+    pauseOverlay.hidden = false;
+    pauseOverlay.setAttribute("aria-hidden", "false");
+    statusText.textContent = "Paused.";
+    draw();
+    resumeButton.focus();
+  }
+
+  function resumeGame() {
+    if (screenMode !== "game" || state !== GAME_STATE.PAUSED) return;
+    pauseOverlay.hidden = true;
+    pauseOverlay.setAttribute("aria-hidden", "true");
+    state = GAME_STATE.PLAYING;
+    lastFrameTime = performance.now();
+    statusText.textContent = statusBeforePause;
+    draw();
+    scheduleTick();
+    pauseButton.focus();
   }
 
   function animateRoomRotation(index) {
@@ -830,7 +874,7 @@
 
   function tick(now) {
     animationFrameId = null;
-    if (screenMode !== "game") return;
+    if (screenMode !== "game" || state === GAME_STATE.PAUSED) return;
     if (state === GAME_STATE.PLAYING) {
       const delta = Math.min((now - lastFrameTime) / 1000, 0.1);
       lastFrameTime = now;
@@ -861,6 +905,7 @@
 
   function scheduleTick() {
     if (screenMode === "game" &&
+      state !== GAME_STATE.PAUSED &&
       (state === GAME_STATE.PLAYING || hasTransientVisuals(performance.now())) &&
       animationFrameId === null) {
       animationFrameId = requestAnimationFrame(tick);
@@ -1035,6 +1080,27 @@
       }
       return;
     }
+    if (state === GAME_STATE.PAUSED) {
+      const pauseActions = [resumeButton, pauseRestartButton];
+      const focusedActionIndex = pauseActions.indexOf(document.activeElement);
+      if (event.key === "Tab" && focusedActionIndex === -1) {
+        event.preventDefault();
+        pauseActions[event.shiftKey ? pauseActions.length - 1 : 0].focus();
+      } else if (event.key === "Tab" && event.shiftKey && focusedActionIndex === 0) {
+        event.preventDefault();
+        pauseActions[pauseActions.length - 1].focus();
+      } else if (event.key === "Tab" && !event.shiftKey &&
+        focusedActionIndex === pauseActions.length - 1) {
+        event.preventDefault();
+        pauseActions[0].focus();
+      }
+      if (event.key.toLowerCase() === "p") resumeGame();
+      return;
+    }
+    if (event.key.toLowerCase() === "p") {
+      pauseGame();
+      return;
+    }
     if (event.key.toLowerCase() === "r") {
       resetPuzzle();
       return;
@@ -1059,6 +1125,12 @@
   });
   moveButtons.forEach(button => {
     button.addEventListener("click", () => movePlayer(button.dataset.direction));
+  });
+  pauseButton.addEventListener("click", pauseGame);
+  resumeButton.addEventListener("click", resumeGame);
+  pauseRestartButton.addEventListener("click", () => {
+    resetPuzzle();
+    canvas.focus();
   });
   restartButton.addEventListener("click", () => {
     if (!levelCompletionOverlay.hidden) return;
